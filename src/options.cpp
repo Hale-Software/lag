@@ -1,9 +1,10 @@
 #include "options.h"
 
+#include "lag_time.h"
+
 #include <SDL3/SDL_messagebox.h>
 
 #include <algorithm>
-#include <cmath>
 #include <cstdio>
 #include <functional>
 #include <stdexcept>
@@ -16,34 +17,15 @@
 #endif
 
 namespace {
-    double number(const std::string& text) {
-        size_t used = 0;
-        double v = -1;
-        try {
-            v = std::stod(text, &used);
-        }
-        catch (const std::exception&) {
-        }
-        if (used == 0 || used != text.size() || !std::isfinite(v) || v < 0) throw std::runtime_error("expected a number");
-        return v;
-    }
-
-    // "90", "1:30" or "1:02:03"
     double timeValue(const std::string& text) {
-        double total = 0;
-        size_t start = 0;
-        while (true) {
-            size_t colon = text.find(':', start);
-            total = total * 60 + number(text.substr(start, colon - start));
-            if (colon == std::string::npos) return total;
-            start = colon + 1;
-        }
+        if (auto t = parseTime(text)) return *t;
+        throw std::runtime_error("expected a time such as 90 or 1:30");
     }
 
     float volumeValue(const std::string& text) {
-        double v = number(text);
-        if (v > 150) throw std::runtime_error("the maximum is 150");
-        return float(v / 100);
+        auto v = parseNumber(text);
+        if (!v || *v > 150) throw std::runtime_error("expected a number from 0 to 150");
+        return float(*v / 100);
     }
 
     struct Option {
@@ -75,6 +57,8 @@ namespace {
              [](Options& o, const std::string&) { o.software = true; }},
             {"intf", 'I', "NAME", "Interface to use: qt or sdl",
              [](Options& o, const std::string& v) { o.interfaceName = v; }},
+            {"extraintf", 0, "NAME", "Also run a second control, such as console",
+             [](Options& o, const std::string& v) { o.controllerName = v; }},
             {"help", 'h', "", "Show this help",
              [](Options& o, const std::string&) { o.showHelp = true; }},
             {"version", 0, "", "Show the version",

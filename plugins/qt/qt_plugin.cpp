@@ -232,6 +232,8 @@ namespace {
             if (playFirst && list_->count() > first) playRow(first);
         }
 
+        void step(int by) { playRow(list_->currentRow() + by); }
+
         void toggleFullscreen() {
             const bool enter = !isFullScreen();
             if (enter) dockWasVisible_ = dock_->isVisible();
@@ -279,7 +281,7 @@ namespace {
             time_ = new QLabel(controls_);
             row->addWidget(time_);
 
-            muteButton_ = button(player_.muted() ? QStyle::SP_MediaVolumeMuted : QStyle::SP_MediaVolume, "Mute (M)", [this] { toggleMute(); });
+            muteButton_ = button(QStyle::SP_MediaVolume, "Mute (M)", [this] { toggleMute(); });
             volume_ = new JumpSlider(Qt::Horizontal, controls_);
             volume_->setFocusPolicy(Qt::NoFocus);
             volume_->setRange(0, 150);
@@ -379,7 +381,12 @@ namespace {
 
         void toggleMute() {
             player_.setMuted(!player_.muted());
-            muteButton_->setIcon(style()->standardIcon(player_.muted() ? QStyle::SP_MediaVolumeMuted : QStyle::SP_MediaVolume));
+            showMuted();
+        }
+
+        void showMuted() {
+            showsMuted_ = player_.muted();
+            muteButton_->setIcon(style()->standardIcon(showsMuted_ ? QStyle::SP_MediaVolumeMuted : QStyle::SP_MediaVolume));
         }
 
         void tick() {
@@ -416,6 +423,10 @@ namespace {
             const int total = int(player_.duration() * 1000);
             if (seekBar_->maximum() != total) seekBar_->setRange(0, total);
             if (!seekBar_->isSliderDown()) seekBar_->setValue(int(player_.position() * 1000));
+            // The console can change these too, so follow the player.
+            const int percent = int(std::lround(player_.volume() * 100));
+            if (!volume_->isSliderDown() && volume_->value() != percent) volume_->setValue(percent);
+            if (showsMuted_ != player_.muted()) showMuted();
             time_->setText(timeText(player_.position()) + " / " + timeText(player_.duration()));
         }
 
@@ -430,7 +441,7 @@ namespace {
         QDockWidget* dock_ = nullptr;
         QTimer timer_;
         QElapsedTimer sinceControls_;
-        bool wasEnded_ = false, showsPause_ = false, dockWasVisible_ = false;
+        bool wasEnded_ = false, showsPause_ = false, showsMuted_ = false, dockWasVisible_ = false;
     };
 
     class QtInterface final : public Interface {
@@ -453,7 +464,16 @@ namespace {
             QStringList files;
             for (const std::string& f : info.files) files << QString::fromStdString(f);
             window.addFiles(files, true);
+            UiActions actions;
+            actions.open = [&window](const std::string& p) { window.addFiles({ QString::fromStdString(p) }, true); };
+            actions.enqueue = [&window](const std::string& p) { window.addFiles({ QString::fromStdString(p) }, false); };
+            actions.next = [&window] { window.step(1); };
+            actions.previous = [&window] { window.step(-1); };
+            actions.quit = [&window] { window.close(); };
+            actions.setFullscreen = [&window](bool on) { if (on != window.isFullScreen()) window.toggleFullscreen(); };
+            player.setActions(std::move(actions));
             const int result = app.exec();
+            player.setActions({});
             player.close();
             return result;
         }

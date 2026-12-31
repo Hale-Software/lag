@@ -17,8 +17,15 @@ namespace {
             startTime_(options.startTime), startPaused_(options.startPaused) {
         }
 
+        void setController(std::unique_ptr<Controller> c) { controller_ = std::move(c); }
+
+        void setActions(UiActions a) override { actions_ = std::move(a); }
+        const UiActions& actions() const override { return actions_; }
+        std::string media() const override { return player_ ? path_ : ""; }
+
         bool open(const std::string& path, std::string& error) override {
             player_.reset();
+            path_ = path;
             try {
                 player_ = std::make_unique<Player>(plugins_, path);
             }
@@ -36,7 +43,15 @@ namespace {
         }
         void close() override { player_.reset(); }
         bool hasMedia() const override { return player_ != nullptr; }
-        std::optional<Picture> update() override { return player_ ? player_->update() : std::nullopt; }
+        std::optional<Picture> update() override {
+            // A command can show a message box, which may call update() again.
+            if (controller_ && !polling_) {
+                polling_ = true;
+                controller_->poll(*this);  // may open or close files
+                polling_ = false;
+            }
+            return player_ ? player_->update() : std::nullopt;
+        }
         void setPaused(bool p) override { if (player_) player_->setPaused(p); }
         bool paused() const override { return player_ && player_->paused(); }
         bool ended() override { return player_ && player_->ended(); }
@@ -54,6 +69,10 @@ namespace {
         void applyVolume() { if (player_) player_->setVolume(muted_ ? 0.0f : volume_); }
 
         const Plugins& plugins_;
+        std::unique_ptr<Controller> controller_;
+        UiActions actions_;
+        std::string path_;
+        bool polling_ = false;
         std::unique_ptr<Player> player_;
         float volume_;
         bool muted_;
@@ -83,6 +102,8 @@ int main(int argc, char** argv) {
 #endif
     }
 
+    // Otherwise SDL turns Ctrl+C into an event that only the SDL interface reads.
+    SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1");
     if (!SDL_Init(SDL_INIT_AUDIO)) SDL_Log("No audio: %s", SDL_GetError());
 
     int result = 0;
@@ -95,6 +116,14 @@ int main(int argc, char** argv) {
             SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "LAG", "No plugins found next to the program.", nullptr);
 
         Control player(plugins, options);
+        if (!options.controllerName.empty()) {
+            auto controller = plugins.openController(options.controllerName);
+            if (!controller) {
+                printText("--extraintf: nothing called " + options.controllerName + "\n");
+                return 2;
+            }
+            player.setController(std::move(controller));
+        }
         result = plugins.runInterface(options.interfaceName, player, options.launch);
     }  // stops playback before SDL goes away
     SDL_Quit();

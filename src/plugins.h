@@ -19,10 +19,13 @@ public:
     // Runs the interface called `name`, or the highest scoring one if empty.
     int runInterface(const std::string& name, PlayerControl& player, LaunchInfo info) const;
 
+    std::unique_ptr<Controller> openController(const std::string& name) const;  // null if missing
+
     void addDemuxer(const char* name, int score, OpenDemuxer open) override;
     void addVideoDecoder(const char* name, int score, OpenVideoDecoder open) override;
     void addAudioDecoder(const char* name, int score, OpenAudioDecoder open) override;
     void addInterface(const char* name, int score, OpenInterface open) override;
+    void addController(const char* name, OpenController open) override;
 
 private:
     template <class Open> struct Entry {
@@ -39,5 +42,6 @@ private:
     std::vector<Entry<OpenVideoDecoder>> video_;
     std::vector<Entry<OpenAudioDecoder>> audio_;
     std::vector<Entry<OpenInterface>> interfaces_;
+    std::vector<Entry<OpenController>> controllers_;
     std::string loadingFolder_;
 };

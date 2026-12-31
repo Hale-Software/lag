@@ -16,7 +16,7 @@ namespace {
         SDL_Renderer* renderer = nullptr;
         SDL_Texture* texture = nullptr;
         SDL_Colorspace colorspace = SDL_COLORSPACE_UNKNOWN;
-        bool draggingBar = false;
+        bool draggingBar = false, quit = false;
         Uint64 lastActivity = 0;
         Uint32 openFileEvent = 0;
 
@@ -199,7 +199,7 @@ namespace {
         }
 
         void run() {
-            while (true) {
+            while (!quit) {
                 SDL_Event e;
                 while (SDL_PollEvent(&e))
                     if (!handle(e)) return;
@@ -224,10 +224,16 @@ int SdlInterface::run(PlayerControl& player, const LaunchInfo& info) {
     }
     SDL_SetRenderVSync(app.renderer, 1);
     app.openFileEvent = SDL_RegisterEvents(1);
+    UiActions actions;  // no playlist here, so no enqueue, next or previous
+    actions.open = [&app](const std::string& path) { app.open(path); };
+    actions.quit = [&app] { app.quit = true; };
+    actions.setFullscreen = [&app](bool on) { SDL_SetWindowFullscreen(app.window, on); };
+    player.setActions(std::move(actions));
     if (info.fullscreen) app.toggleFullscreen();
     if (!info.files.empty()) app.open(info.files.front());
     app.run();
 
+    player.setActions({});
     player.close();
     SDL_DestroyTexture(app.texture);
     SDL_DestroyRenderer(app.renderer);

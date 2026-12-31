@@ -4,7 +4,7 @@
 
 struct Options {
     // for main.cpp
-    std::string interfaceName;
+    std::string interfaceName, controllerName;
     double startTime = 0;  // seconds, first file only
     float volume = 1.0f;
     bool muted = false, startPaused = false, software = false;

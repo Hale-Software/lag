@@ -92,6 +92,13 @@ void Plugins::addDemuxer(const char* n, int s, OpenDemuxer o) { insert(demuxers_
 void Plugins::addVideoDecoder(const char* n, int s, OpenVideoDecoder o) { insert(video_, { n, s, o, loadingFolder_ }); }
 void Plugins::addAudioDecoder(const char* n, int s, OpenAudioDecoder o) { insert(audio_, { n, s, o, loadingFolder_ }); }
 void Plugins::addInterface(const char* n, int s, OpenInterface o) { insert(interfaces_, { n, s, o, loadingFolder_ }); }
+void Plugins::addController(const char* n, OpenController o) { insert(controllers_, { n, 0, o, loadingFolder_ }); }
+
+std::unique_ptr<Controller> Plugins::openController(const std::string& name) const {
+    for (const auto& e : controllers_)
+        if (e.name == name) return e.open();
+    return nullptr;
+}
 
 int Plugins::runInterface(const std::string& name, PlayerControl& player, LaunchInfo info) const {
     for (const auto& e : interfaces_) {

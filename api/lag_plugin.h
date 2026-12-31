@@ -7,12 +7,13 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
 #include <vector>
 
-constexpr int kPluginApiVersion = 3;
+constexpr int kPluginApiVersion = 4;
 
 // ------------------------------------------------------------------ data types
 // All times are in seconds from the start of the file.
@@ -28,14 +29,12 @@ struct StreamInfo {
     uint32_t codecTag = 0;
     int bitsPerSample = 0, blockAlign = 0;
     int64_t bitRate = 0;
-
-    // Video specific
+    // video
     int width = 0, height = 0;
     double frameDuration = 0.04;
     float displayAspect = 0;
     double rotation = 0;              // clockwise degrees
-    
-    // Audio specific
+    // audio
     int sampleRate = 0, channels = 0;
 };
 
@@ -93,8 +92,21 @@ using AudioDecoder = Decoder<AudioBlock>;
 // The player as a user interface sees it. Call everything from the thread that
 // called Interface::run().
 
+// Things only the interface can do. It fills in the ones it supports.
+struct UiActions {
+    std::function<void(const std::string& pathOrUrl)> open;     // play this now
+    std::function<void(const std::string& pathOrUrl)> enqueue;  // add to the playlist
+    std::function<void()> next, previous, quit;
+    std::function<void(bool on)> setFullscreen;
+};
+
 class PlayerControl {
 public:
+    // The interface calls this at the start of run(), and with {} before it returns.
+    virtual void setActions(UiActions actions) = 0;
+    virtual const UiActions& actions() const = 0;
+
+    virtual std::string media() const = 0;      // path of the open file, or empty
     virtual bool open(const std::string& pathOrUrl, std::string& error) = 0;  // starts playing
     virtual void close() = 0;
     virtual bool hasMedia() const = 0;
@@ -136,6 +148,16 @@ public:
     virtual int run(PlayerControl& player, const LaunchInfo& info) = 0;  // returns when the user quits
 };
 
+// A second way to control the player, running next to the interface: a console, a
+// web page, media keys...
+class Controller {
+public:
+    virtual ~Controller() = default;
+    // Called every few ms on the interface's thread. Collect input on your own
+    // thread if you must wait for it, but only touch `player` in here.
+    virtual void poll(PlayerControl& player) = 0;
+};
+
 // ---------------------------------------------------------------- registration
 // A factory returns null for "not something I can handle". The player then tries
 // the plugin with the next highest score. Never let an exception out of a plugin.
@@ -144,6 +166,7 @@ using OpenDemuxer = std::unique_ptr<Demuxer>(*)(const std::string& pathOrUrl);
 using OpenVideoDecoder = std::unique_ptr<VideoDecoder>(*)(const StreamInfo&);
 using OpenAudioDecoder = std::unique_ptr<AudioDecoder>(*)(const StreamInfo&);
 using OpenInterface = std::unique_ptr<Interface>(*)();
+using OpenController = std::unique_ptr<Controller>(*)();
 
 class PluginRegistry {
 public:
@@ -151,6 +174,7 @@ public:
     virtual void addVideoDecoder(const char* name, int score, OpenVideoDecoder open) = 0;
     virtual void addAudioDecoder(const char* name, int score, OpenAudioDecoder open) = 0;
     virtual void addInterface(const char* name, int score, OpenInterface open) = 0;
+    virtual void addController(const char* name, OpenController open) = 0;
 
 protected:
     ~PluginRegistry() = default;

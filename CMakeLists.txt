@@ -54,6 +54,9 @@ endfunction()
 
 add_plugin(wav)
 
+add_plugin(console)
+target_link_libraries(console_plugin PRIVATE Threads::Threads)
+
 add_plugin(ffmpeg)
 unset(FFMPEG_FOUND CACHE)
 find_package(FFMPEG REQUIRED)
