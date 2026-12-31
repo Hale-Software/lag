@@ -37,6 +37,7 @@ lag [options] [files or URLs]
 | `--software` | Decode on the CPU, not the graphics chip |
 | `-I`, `--intf=NAME` | Interface to use: `qt` or `sdl` |
 | `--extraintf=NAME` | Also run a second control, such as `console` |
+| `--update` | Install the newest version of LAG, then exit |
 | `-h`, `--help` | Show the options |
 | `--version` | Show the version |
 
@@ -64,6 +65,10 @@ Only in the Qt window:
 ### Console
 
 `lag --extraintf=console movie.mp4` takes commands such as `pause`, `seek +10` and `status` while the file plays. Type `help` for the full list.
+
+## Updating
+
+Use Help > Check for updates, or run `lag --update`. LAG only goes online to update when you ask.
 
 ## Building
 
@@ -141,6 +146,13 @@ The API is still changing. LAG only loads plugins built for its exact `kPluginAp
 ## Contributing
 
 Bug reports, ideas and pull requests are welcome. For anything large, open an issue first. Keep each pull request to one topic, and say what you tested and on which system.
+
+## Releasing
+
+1. Raise `VERSION` in `CMakeLists.txt`, for example to 0.2.0.
+2. Build the release preset, then run `cpack` in `build/release`.
+3. Publish a GitHub release tagged `v0.2.0` with `lag-windows-x64.zip` and
+   `lag-windows-x64.zip.sha256` attached. Keep those names: the updater looks for them.
 
 ## License
 

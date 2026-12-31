@@ -59,6 +59,8 @@ namespace {
              [](Options& o, const std::string& v) { o.interfaceName = v; }},
             {"extraintf", 0, "NAME", "Also run a second control, such as console",
              [](Options& o, const std::string& v) { o.controllerName = v; }},
+            {"update", 0, "", "Install the newest version of LAG, then exit",
+             [](Options& o, const std::string&) { o.update = true; }},
             {"log-file", 0, "FILE", "Also write the log to this file",
              [](Options& o, const std::string& v) { o.logFile = v; }},
             {"help", 'h', "", "Show this help",
@@ -134,7 +136,8 @@ void printText(const std::string& text) {
     // from. If output is redirected (lag --help > file), write there instead.
     HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
     std::string message = text;
-    if ((!out || out == INVALID_HANDLE_VALUE) && AttachConsole(ATTACH_PARENT_PROCESS)) {
+    if (!out || out == INVALID_HANDLE_VALUE) {
+        AttachConsole(ATTACH_PARENT_PROCESS);  // fails if we already did, which is fine
         out = CreateFileW(L"CONOUT$", GENERIC_READ | GENERIC_WRITE, FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
         message = "\n" + text;  // the prompt is already on this line
     }

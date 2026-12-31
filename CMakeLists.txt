@@ -1,6 +1,9 @@
 ﻿cmake_minimum_required(VERSION 3.21)
 
-project(lag LANGUAGES CXX)
+project(lag VERSION 0.1.0 LANGUAGES CXX)
+
+# Where LAG looks for new versions. Forks: point this at your own repository.
+set(LAG_UPDATE_URL "https://github.com/Hale-Software/lag" CACHE STRING "GitHub repository to update from")
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -29,18 +32,24 @@ target_sources(
     src/plugins.h
     src/sdl_interface.cpp
     src/sdl_interface.h
+    src/updater.cpp
+    src/updater.h
+    src/web.cpp
+    src/web.h
     api/lag_log.h
     api/lag_plugin.h
     api/lag_time.h
 )
 
 target_include_directories(lag PRIVATE api)
+target_compile_definitions(lag PRIVATE LAG_VERSION="${PROJECT_VERSION}" LAG_UPDATE_URL="${LAG_UPDATE_URL}")
 
 target_link_libraries(lag PRIVATE SDL3::SDL3 Threads::Threads ${CMAKE_DL_LIBS})
 
 if(WIN32)
     enable_language(RC)
     target_sources(lag PRIVATE assets/lag.rc)
+    target_link_libraries(lag PRIVATE winhttp bcrypt)
 endif()
 
 # add_plugin(foo) builds plugins/foo/foo_plugin.cpp into <build>/plugins/foo/foo_plugin.dll
@@ -82,4 +91,21 @@ if(Qt6_FOUND)
   endif()
 else()
   message(STATUS "Qt 6 not found: skipping the Qt interface (set CMAKE_PREFIX_PATH to your Qt folder)")
+endif()
+
+# Release package: "cpack" in the build folder writes lag-windows-x64.zip and its
+# .sha256. The updater looks for exactly those two names on the newest release.
+if(WIN32)
+  install(TARGETS lag RUNTIME DESTINATION .)
+  install(FILES $<TARGET_RUNTIME_DLLS:lag> DESTINATION .)
+  install(DIRECTORY "${CMAKE_BINARY_DIR}/plugins" DESTINATION . FILES_MATCHING PATTERN "*.dll")
+  install(FILES LICENSE.txt DESTINATION .)
+  set(CMAKE_INSTALL_SYSTEM_RUNTIME_DESTINATION .)
+  include(InstallRequiredSystemLibraries)  # the Visual C++ runtime
+
+  set(CPACK_GENERATOR ZIP)
+  set(CPACK_PACKAGE_FILE_NAME lag-windows-x64)
+  set(CPACK_INCLUDE_TOPLEVEL_DIRECTORY OFF)
+  set(CPACK_PACKAGE_CHECKSUM SHA256)
+  include(CPack)
 endif()
