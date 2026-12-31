@@ -2,3 +2,4 @@
 .idea/
 build/
 vcpkg_installed/
+CMakeUserPresets.json

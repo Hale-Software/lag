@@ -1,0 +1,87 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  QT_VERSION: 6.11.1
+
+jobs:
+  windows:
+    name: Windows
+    runs-on: windows-2022
+    timeout-minutes: 90
+    env:
+      VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}\vcpkg-cache
+    steps:
+      - uses: actions/checkout@v7
+
+      # FFmpeg and SDL take a while to compile, so keep the results between runs.
+      - name: Restore compiled dependencies
+        id: vcpkg-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: vcpkg-cache
+          key: vcpkg-windows-2022-${{ hashFiles('vcpkg.json') }}
+          restore-keys: vcpkg-windows-2022-
+
+      - name: Install Qt
+        id: qt
+        uses: jurplel/install-qt-action@v4.5.0
+        with:
+          version: ${{ env.QT_VERSION }}
+          cache: true
+
+      - name: Set up the Visual C++ compiler
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      # Our own copy, because vcpkg.json may name a newer version than the runner's.
+      - name: Get vcpkg
+        shell: pwsh
+        run: |
+          git clone --quiet https://github.com/microsoft/vcpkg "$env:RUNNER_TEMP\vcpkg"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & "$env:RUNNER_TEMP\vcpkg\bootstrap-vcpkg.bat" -disableMetrics
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force "$env:VCPKG_DEFAULT_BINARY_CACHE" | Out-Null
+
+      # VCPKG_ROOT is set here because the compiler setup points it at Visual Studio's copy.
+      - name: Configure
+        shell: pwsh
+        env:
+          QT_FOLDER: ${{ steps.qt.outputs.qt-root-dir }}
+        run: |
+          $env:VCPKG_ROOT = "$env:RUNNER_TEMP\vcpkg"
+          cmake --preset release "-DCMAKE_PREFIX_PATH=$($env:QT_FOLDER -replace '\\', '/')"
+
+      # Saved before the build, so a compile error in LAG doesn't throw it away.
+      - name: Save compiled dependencies
+        if: steps.vcpkg-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: vcpkg-cache
+          key: ${{ steps.vcpkg-cache.outputs.cache-primary-key }}
+
+      - name: Build
+        run: cmake --build --preset release
+
+      # Without Qt, CMake skips that plugin and still succeeds, so check.
+      - name: Check that everything was built
+        shell: pwsh
+        run: |
+          $files = 'lag.exe', 'plugins/wav/wav_plugin.dll', 'plugins/console/console_plugin.dll',
+                   'plugins/ffmpeg/ffmpeg_plugin.dll', 'plugins/qt/qt_plugin.dll'
+          $missing = $files | Where-Object { -not (Test-Path "build/release/$_") }
+          if ($missing) { throw "Not built: $($missing -join ', ')" }
