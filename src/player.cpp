@@ -254,6 +254,8 @@ std::optional<Picture> Player::update() {
         }
         // Take every picture that is due and keep the newest: late ones are dropped.
         while (!buffering_ && !pictures_.empty() && *pictures_.front().pts <= clock_) {
+            if (result)
+                SDL_Log("Dropped a frame at %.2f s", clock_);
             result = std::move(pictures_.front());
             pictures_.pop_front();
         }
