@@ -37,6 +37,7 @@ lag [options] [files or URLs]
 | `--software` | Decode on the CPU, not the graphics chip |
 | `-I`, `--intf=NAME` | Interface to use: `qt` or `sdl` |
 | `--extraintf=NAME` | Also run a second control, such as `console` |
+| `--log-file=FILE` | Also write the log to this file |
 | `--update` | Install the newest version of LAG, then exit |
 | `-h`, `--help` | Show the options |
 | `--version` | Show the version |
@@ -60,11 +61,18 @@ Only in the Qt window:
 | Ctrl+O | Add to the playlist |
 | P / N | Previous or next file |
 | T | Always on top |
+| Ctrl+L | Show the log |
 | Ctrl+Q | Quit |
 
 ### Console
 
 `lag --extraintf=console movie.mp4` takes commands such as `pause`, `seek +10` and `status` while the file plays. Type `help` for the full list.
+
+### Log
+
+When something doesn't play, look in **View > Log**. You can filter it, search it, copy it or save it to a file. `--log-file=lag.txt` writes the log to disk while LAG runs, which also works without the Qt window and keeps the messages from before a crash. Each run replaces the file.
+
+If you report a bug, attach the log. It can contain file names, so check it first.
 
 ## Updating
 
@@ -131,6 +139,8 @@ A plugin can add a file format, a decoder, an interface or a controller. To make
 3. Add `add_plugin(foo)` to `CMakeLists.txt`.
 
 LAG tries plugins from the highest score to the lowest, and moves on when one returns null. FFmpeg's score is 10, so anything higher goes first. [`api/lag_plugin.h`](api/lag_plugin.h) documents the whole API.
+
+To write to LAG's log, include [`lag_log.h`](api/lag_log.h) and call `logInfo`, `logWarning`, `logError` or `logDebug`.
 
 The API is still changing. LAG only loads plugins built for its exact `kPluginApiVersion`.
 
