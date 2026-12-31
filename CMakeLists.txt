@@ -1,23 +1,24 @@
 ﻿cmake_minimum_required(VERSION 3.21)
-project(lag-player LANGUAGES CXX)
+
+project(lag LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_PREFIX_PATH "C:/Qt/6.11.1/msvc2022_64")
+
 if(MSVC)
   add_compile_options(/W3 /utf-8)
   add_compile_definitions(NOMINMAX)
 endif()
 
-set(CMAKE_PREFIX_PATH "C:/Qt/6.11.1/msvc2022_64")
-
 find_package(SDL3 CONFIG REQUIRED)
 find_package(Threads REQUIRED)
 
-add_executable(lag-player WIN32)
+add_executable(lag WIN32)
 
 target_sources(
-    lag-player PRIVATE
+    lag PRIVATE
     src/main.cpp
     src/player.cpp
     src/player.h
@@ -25,12 +26,12 @@ target_sources(
     src/plugins.h
     src/sdl_interface.cpp
     src/sdl_interface.h
-    api/lagplayer_plugin.h
+    api/lag_plugin.h
 )
 
-target_include_directories(lag-player PRIVATE api)
+target_include_directories(lag PRIVATE api)
 
-target_link_libraries(lag-player PRIVATE SDL3::SDL3 Threads::Threads ${CMAKE_DL_LIBS})
+target_link_libraries(lag PRIVATE SDL3::SDL3 Threads::Threads ${CMAKE_DL_LIBS})
 
 # add_plugin(foo) builds plugins/foo/foo_plugin.cpp into <build>/plugins/foo/foo_plugin.dll
 function(add_plugin name)
@@ -40,7 +41,7 @@ function(add_plugin name)
     PREFIX ""
     CXX_VISIBILITY_PRESET hidden
     LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/plugins/${name}")
-  add_dependencies(lag-player ${name}_plugin)  # build plugins whenever the player is built
+  add_dependencies(lag ${name}_plugin)  # build plugins whenever the player is built
 endfunction()
 
 add_plugin(wav)

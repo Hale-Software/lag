@@ -25,11 +25,11 @@ namespace {
             std::string error;
             if (player.open(path, error)) {
                 size_t slash = path.find_last_of("/\\");
-                SDL_SetWindowTitle(window, (path.substr(slash == std::string::npos ? 0 : slash + 1) + " - LAG Player").c_str());
+                SDL_SetWindowTitle(window, (path.substr(slash == std::string::npos ? 0 : slash + 1) + " - LAG v0.0.0").c_str());
             }
             else {
-                SDL_SetWindowTitle(window, "LAG Player");
-                SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "LAG Player", error.c_str(), window);
+                SDL_SetWindowTitle(window, "LAG v0.0.0");
+                SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "LAG v0.0.0", error.c_str(), window);
             }
         }
 
@@ -213,8 +213,8 @@ namespace {
 int SdlInterface::run(PlayerControl& player, const LaunchInfo& info) {
     App app{ .player = player };
     if (!SDL_InitSubSystem(SDL_INIT_VIDEO) ||
-        !SDL_CreateWindowAndRenderer("LAG Player", 1280, 720, SDL_WINDOW_RESIZABLE, &app.window, &app.renderer)) {
-        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "LAG Player", SDL_GetError(), nullptr);
+        !SDL_CreateWindowAndRenderer("LAG v0.0.0", 1280, 720, SDL_WINDOW_RESIZABLE, &app.window, &app.renderer)) {
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "LAG v0.0.0", SDL_GetError(), nullptr);
         return 1;
     }
     SDL_SetRenderVSync(app.renderer, 1);

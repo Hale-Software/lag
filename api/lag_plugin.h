@@ -162,12 +162,12 @@ protected:
 };
 
 #ifdef _WIN32
-#define LAGPLAYER_EXPORT extern "C" __declspec(dllexport)
+#define LAG_EXPORT extern "C" __declspec(dllexport)
 #else
-#define LAGPLAYER_EXPORT extern "C" __attribute__((visibility("default")))
+#define LAG_EXPORT extern "C" __attribute__((visibility("default")))
 #endif
 
-// Use once per plugin:  LAGPLAYER_PLUGIN(registry) { registry.addDemuxer(...); }
-#define LAGPLAYER_PLUGIN(registry)                                              \
-    LAGPLAYER_EXPORT int lagplayer_plugin_version() { return kPluginApiVersion; } \
-    LAGPLAYER_EXPORT void lagplayer_plugin_register(PluginRegistry& registry)
+// Use once per plugin:  LAG_PLUGIN(registry) { registry.addDemuxer(...); }
+#define LAG_PLUGIN(registry)                                              \
+    LAG_EXPORT int lag_plugin_version() { return kPluginApiVersion; } \
+    LAG_EXPORT void lag_plugin_register(PluginRegistry& registry)

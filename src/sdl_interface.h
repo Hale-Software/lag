@@ -1,6 +1,6 @@
 #pragma once
 
-#include "lagplayer_plugin.h"
+#include "lag_plugin.h"
 
 class SdlInterface final : public Interface {
 public:

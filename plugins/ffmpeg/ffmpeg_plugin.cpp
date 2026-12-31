@@ -1,4 +1,4 @@
-#include "lagplayer_plugin.h"
+#include "lag_plugin.h"
 
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -296,7 +296,7 @@ namespace {
 }  // namespace
 
 // Low scores: FFmpeg opens nearly everything, so let specialists go first.
-LAGPLAYER_PLUGIN(registry) {
+LAG_PLUGIN(registry) {
     registry.addDemuxer("ffmpeg", 10, tryOpen<Demuxer, FFmpegDemuxer, std::string>);
     registry.addVideoDecoder("ffmpeg", 10, tryOpen<VideoDecoder, FFmpegVideoDecoder, StreamInfo>);
     registry.addAudioDecoder("ffmpeg", 10, tryOpen<AudioDecoder, FFmpegAudioDecoder, StreamInfo>);

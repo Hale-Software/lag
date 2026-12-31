@@ -50,7 +50,7 @@ namespace {
     };
 }  // namespace
 
-// lag-player.exe [--intf NAME] [files...]
+// lag.exe [--intf NAME] [files...]
 int main(int argc, char** argv) {
     if (!SDL_Init(SDL_INIT_AUDIO)) SDL_Log("No audio: %s", SDL_GetError());
 
@@ -68,7 +68,7 @@ int main(int argc, char** argv) {
         const std::string base = SDL_GetBasePath();  // folder of the .exe, as UTF-8
         plugins.loadFolder(std::filesystem::path(std::u8string(base.begin(), base.end())) / "plugins");
         if (!plugins.canPlay())
-            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "LAG Player", "No plugins found next to the program.", nullptr);
+            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "LAG v0.0.0", "No plugins found next to the program.", nullptr);
 
         Control player(plugins);
         result = plugins.runInterface(interfaceName, player, std::move(files));

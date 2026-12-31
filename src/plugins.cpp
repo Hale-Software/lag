@@ -54,8 +54,8 @@ void Plugins::loadFolder(const std::filesystem::path& folder) {
             SDL_Log("Plugin %s: cannot load (%s)", name.c_str(), lastError().c_str());
             continue;
         }
-        auto version = reinterpret_cast<VersionFn>(findSymbol(lib, "lagplayer_plugin_version"));
-        auto registerAll = reinterpret_cast<RegisterFn>(findSymbol(lib, "lagplayer_plugin_register"));
+        auto version = reinterpret_cast<VersionFn>(findSymbol(lib, "lag_plugin_version"));
+        auto registerAll = reinterpret_cast<RegisterFn>(findSymbol(lib, "lag_plugin_register"));
         if (!version || !registerAll) {
             SDL_Log("Plugin %s: missing entry points", name.c_str());
         }
@@ -101,7 +101,7 @@ int Plugins::runInterface(const std::string& name, PlayerControl& player, std::v
             return ui->run(player, { e.folder, std::move(files) });
         }
     }
-    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "LAG Player", ("No interface called \"" + name + "\"").c_str(), nullptr);
+    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "LAG v0.0.0", ("No interface called \"" + name + "\"").c_str(), nullptr);
     return 1;
 }
 

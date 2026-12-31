@@ -1,5 +1,5 @@
 // The Qt interface. It only talks to PlayerControl, so the player never sees Qt.
-#include "lagplayer_plugin.h"
+#include "lag_plugin.h"
 
 #include <QAction>
 #include <QApplication>
@@ -197,7 +197,7 @@ namespace {
     class MainWindow final : public QMainWindow {
     public:
         explicit MainWindow(PlayerControl& player) : player_(player) {
-            setWindowTitle("LAG Player");
+            setWindowTitle("LAG v0.0.0");
             setAcceptDrops(true);
             resize(1100, 700);
 
@@ -343,11 +343,11 @@ namespace {
             const QString path = list_->item(row)->data(Qt::UserRole).toString();
             std::string error;
             if (player_.open(path.toUtf8().toStdString(), error)) {
-                setWindowTitle(list_->item(row)->text() + " - LAG Player");
+                setWindowTitle(list_->item(row)->text() + " - LAG v0.0.0");
             }
             else {
-                setWindowTitle("LAG Player");
-                QMessageBox::warning(this, "LAG Player", QString::fromStdString(error));
+                setWindowTitle("LAG v0.0.0");
+                QMessageBox::warning(this, "LAG v0.0.0", QString::fromStdString(error));
             }
         }
 
@@ -426,7 +426,7 @@ namespace {
             QCoreApplication::addLibraryPath(QString::fromStdString(info.pluginFolder));
 
             static int argc = 1;  // Qt keeps pointers to these for as long as it runs
-            static char name[] = "LAG Player";
+            static char name[] = "LAG";
             static char* argv[] = { name, nullptr };
             QApplication app(argc, argv);
             MainWindow window(player);
@@ -443,6 +443,6 @@ namespace {
 }  // namespace
 
 // Beats the built-in SDL window (score 10).
-LAGPLAYER_PLUGIN(registry) {
+LAG_PLUGIN(registry) {
     registry.addInterface("qt", 100, []() -> std::unique_ptr<Interface> { return std::make_unique<QtInterface>(); });
 }

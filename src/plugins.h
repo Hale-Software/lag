@@ -1,7 +1,7 @@
 // Finds plugins on disk and picks the right one for each job.
 #pragma once
 
-#include "lagplayer_plugin.h"
+#include "lag_plugin.h"
 
 #include <filesystem>
 

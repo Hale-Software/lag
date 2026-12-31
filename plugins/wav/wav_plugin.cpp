@@ -1,6 +1,6 @@
 // A complete plugin with no outside libraries: reads .wav files and decodes the
 // raw samples inside. Start from this one when writing your own.
-#include "lagplayer_plugin.h"
+#include "lag_plugin.h"
 
 #include <algorithm>
 #include <cstring>
@@ -146,7 +146,7 @@ namespace {
     }
 }  // namespace
 
-LAGPLAYER_PLUGIN(registry) {
+LAG_PLUGIN(registry) {
     registry.addDemuxer("wav", 100, tryOpen<Demuxer, WavDemuxer, std::string>);
     registry.addAudioDecoder("pcm", 100, tryOpen<AudioDecoder, PcmDecoder, StreamInfo>);
 }
