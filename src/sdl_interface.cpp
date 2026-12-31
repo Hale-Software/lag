@@ -66,7 +66,7 @@ namespace {
                 texture = SDL_CreateTextureWithProperties(renderer, p);
                 SDL_DestroyProperties(p);
                 colorspace = cs;
-                if (!texture) SDL_Log("Texture: %s", SDL_GetError());
+                if (!texture) logError("sdl", std::string("Texture: ") + SDL_GetError());
             }
             if (texture)
                 SDL_UpdateYUVTexture(texture, nullptr, f.plane[0], f.stride[0], f.plane[1], f.stride[1],

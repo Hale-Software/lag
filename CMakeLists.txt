@@ -18,6 +18,8 @@ add_executable(lag WIN32)
 
 target_sources(
     lag PRIVATE
+    src/log.cpp
+    src/log.h
     src/main.cpp
     src/options.cpp
     src/options.h
@@ -27,6 +29,7 @@ target_sources(
     src/plugins.h
     src/sdl_interface.cpp
     src/sdl_interface.h
+    api/lag_log.h
     api/lag_plugin.h
     api/lag_time.h
 )

@@ -32,15 +32,18 @@ Player::Player(const Plugins& plugins, const std::string& path) {
     if (const StreamInfo* s = pickStream(*demuxer_, MediaType::Video)) {
         video_.info = *s;
         video_.decoder = plugins.openVideoDecoder(*s);
+        if (!video_) logWarning("player", "No plugin can decode the video (" + s->codec + ")");
     }
     if (const StreamInfo* s = pickStream(*demuxer_, MediaType::Audio)) {
         audio_.info = *s;
         audio_.decoder = plugins.openAudioDecoder(*s);
+        if (!audio_) logWarning("player", "No plugin can decode the audio (" + s->codec + ")");
+        else logInfo("player", "Audio: " + audioInfo());
     }
     if (audio_) {
         audioOut_ = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &audioIn_, nullptr, nullptr);
         if (!audioOut_) {  // no speakers: still play the picture
-            SDL_Log("No audio output: %s", SDL_GetError());
+            logWarning("player", std::string("No audio output: ") + SDL_GetError());
             audio_.decoder.reset();
         }
     }
@@ -98,7 +101,7 @@ void Player::demuxLoop() {
         }
         // Lands on a keyframe at or before the target. onOutput() then throws
         // away everything up to the exact position.
-        if (doSeek && !demuxer_->seek(target)) SDL_Log("Seek failed");
+        if (doSeek && !demuxer_->seek(target)) logWarning("player", "Seek to " + std::to_string(target) + " s failed");
 
         auto packet = std::make_unique<Packet>();
         ReadResult result = demuxer_->read(*packet);
@@ -260,7 +263,10 @@ std::optional<Picture> Player::update() {
     }
     cv_.notify_all();
     if (started) applyAudioPause();
-    if (result) hardware_ = result->hardware;
+    if (result && hardware_ != result->hardware) {  // the first picture, or FFmpeg changed its mind
+        hardware_ = result->hardware;
+        logInfo("player", "Video: " + videoInfo());
+    }
     return result;
 }
 

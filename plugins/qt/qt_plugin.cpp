@@ -3,14 +3,19 @@
 
 #include <QAction>
 #include <QApplication>
+#include <QClipboard>
+#include <QComboBox>
 #include <QDockWidget>
 #include <QDragEnterEvent>
 #include <QElapsedTimer>
 #include <QFileDialog>
+#include <QFile>
 #include <QFileInfo>
+#include <QFontDatabase>
 #include <QHBoxLayout>
 #include <QIcon>
 #include <QLabel>
+#include <QLineEdit>
 #include <QListWidget>
 #include <QMainWindow>
 #include <QMatrix4x4>
@@ -21,6 +26,9 @@
 #include <QOpenGLFunctions>
 #include <QOpenGLShaderProgram>
 #include <QOpenGLWidget>
+#include <QPlainTextEdit>
+#include <QPushButton>
+#include <QScrollBar>
 #include <QSlider>
 #include <QStyle>
 #include <QTimer>
@@ -194,6 +202,124 @@ namespace {
         return QString("%1:%2:%3").arg(s / 3600).arg(s / 60 % 60, 2, 10, QChar('0')).arg(s % 60, 2, 10, QChar('0'));
     }
 
+    // ------------------------------------------------------------------- log window
+
+    // Shows the player's log and follows it while open.
+    class LogWindow final : public QWidget {
+    public:
+        explicit LogWindow(QWidget* parent) : QWidget(parent, Qt::Window) {
+            setWindowTitle("Log - LAG");
+            resize(900, 450);
+
+            level_ = new QComboBox(this);
+            level_->addItem("Errors", int(LogLevel::Error));
+            level_->addItem("Errors and warnings", int(LogLevel::Warning));
+            level_->addItem("Normal", int(LogLevel::Info));
+            level_->addItem("Everything", int(LogLevel::Debug));
+            level_->setCurrentIndex(2);
+            connect(level_, &QComboBox::currentIndexChanged, this, [this] { rebuild(); });
+            search_ = new QLineEdit(this);
+            search_->setPlaceholderText("Show only lines with...");
+            search_->setClearButtonEnabled(true);
+            connect(search_, &QLineEdit::textChanged, this, [this] { rebuild(); });
+
+            text_ = new QPlainTextEdit(this);
+            text_->setReadOnly(true);
+            text_->setLineWrapMode(QPlainTextEdit::NoWrap);
+            text_->setMaximumBlockCount(5000);
+            text_->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+
+            auto* row = new QHBoxLayout;
+            row->addWidget(level_);
+            row->addWidget(search_, 1);
+            auto button = [&](const QString& label, auto onClick) {
+                auto* b = new QPushButton(label, this);
+                connect(b, &QPushButton::clicked, this, onClick);
+                row->addWidget(b);
+                };
+            button("&Copy all", [this] { QApplication::clipboard()->setText(text_->toPlainText()); });
+            button("&Save...", [this] { save(); });
+            button("C&lear", [this] {  // only here: a log file keeps everything
+                start_ = next_;
+                rebuild();
+                });
+            auto* column = new QVBoxLayout(this);
+            column->addLayout(row);
+            column->addWidget(text_);
+
+            auto* close = new QAction(this);
+            close->setShortcut(QKeySequence(Qt::Key_Escape));
+            connect(close, &QAction::triggered, this, &QWidget::close);
+            addAction(close);
+
+            timer_.setInterval(200);
+            connect(&timer_, &QTimer::timeout, this, [this] { addNew(); });
+        }
+
+    protected:
+        void showEvent(QShowEvent*) override {
+            addNew();
+            timer_.start();
+        }
+        void hideEvent(QHideEvent*) override { timer_.stop(); }
+
+    private:
+        void rebuild() {
+            next_ = start_;
+            text_->clear();
+            addNew();
+        }
+
+        void addNew() {
+            const std::vector<LogEntry> entries = theLog->read(next_);
+            if (entries.empty()) return;
+            QScrollBar* bar = text_->verticalScrollBar();
+            const bool follow = bar->value() == bar->maximum();  // not while reading older lines
+
+            const int level = level_->currentData().toInt();
+            const bool dark = palette().color(QPalette::Base).lightness() < 128;
+            QTextCursor cursor(text_->document());  // leaves the user's selection alone
+            cursor.movePosition(QTextCursor::End);
+            cursor.beginEditBlock();
+            for (const LogEntry& e : entries) {
+                if (int(e.level) > level) continue;
+                const QString line = QString::fromStdString(logLine(e));
+                if (!line.contains(search_->text(), Qt::CaseInsensitive)) continue;
+                QTextCharFormat format;
+                if (e.level == LogLevel::Error) format.setForeground(QColor(dark ? "#ff7b72" : "#c42b1c"));
+                if (e.level == LogLevel::Warning) format.setForeground(QColor(dark ? "#e3b341" : "#8a5a00"));
+                if (e.level == LogLevel::Debug) format.setForeground(palette().color(QPalette::PlaceholderText));
+                if (!text_->document()->isEmpty()) cursor.insertBlock();
+                cursor.insertText(line, format);
+            }
+            cursor.endEditBlock();
+            if (follow) bar->setValue(bar->maximum());
+        }
+
+        void save() {
+            const QString path = QFileDialog::getSaveFileName(this, "Save log", "lag-log.txt", "Text files (*.txt);;All files (*)");
+            if (path.isEmpty()) return;
+            QFile file(path);
+            const QByteArray bytes = text_->toPlainText().toUtf8() + '\n';
+            if (!file.open(QIODevice::WriteOnly | QIODevice::Text) || file.write(bytes) != bytes.size() || !file.flush())
+                QMessageBox::warning(this, "LAG", "Can't save the log: " + file.errorString());
+        }
+
+        QComboBox* level_ = nullptr;
+        QLineEdit* search_ = nullptr;
+        QPlainTextEdit* text_ = nullptr;
+        QTimer timer_;
+        uint64_t start_ = 0, next_ = 0;  // first message to show, and first not yet shown
+    };
+
+    // Qt's own warnings belong in the log too.
+    void onQtMessage(QtMsgType type, const QMessageLogContext&, const QString& text) {
+        theLog->write(type == QtDebugMsg ? LogLevel::Debug
+            : type == QtInfoMsg ? LogLevel::Info
+            : type == QtWarningMsg ? LogLevel::Warning
+            : LogLevel::Error, "qt", text.toStdString());
+    }
+
     // ------------------------------------------------------------------ main window
 
     class MainWindow final : public QMainWindow {
@@ -214,6 +340,7 @@ namespace {
             column->addWidget(buildControls());
             setCentralWidget(center);
             buildPlaylist();
+            log_ = new LogWindow(this);
             buildMenus();
 
             // The heartbeat: moves the player on and refreshes the controls.
@@ -343,6 +470,11 @@ namespace {
             add(view, "&Fullscreen", QKeySequence("F"), [this] { toggleFullscreen(); });
             add(view, "&Leave fullscreen", QKeySequence(Qt::Key_Escape), [this] { if (isFullScreen()) toggleFullscreen(); });
             view->addAction(dock_->toggleViewAction());
+            add(view, "L&og", QKeySequence("Ctrl+L"), [this] {
+                log_->show();
+                log_->raise();
+                log_->activateWindow();
+                });
             QAction* top = add(view, "Always on &top", QKeySequence("T"), [] {});
             top->setCheckable(true);
             connect(top, &QAction::toggled, this, [this](bool on) {
@@ -439,6 +571,7 @@ namespace {
         QLabel* time_ = nullptr;
         QListWidget* list_ = nullptr;
         QDockWidget* dock_ = nullptr;
+        LogWindow* log_ = nullptr;
         QTimer timer_;
         QElapsedTimer sinceControls_;
         bool wasEnded_ = false, showsPause_ = false, showsMuted_ = false, dockWasVisible_ = false;
@@ -447,6 +580,7 @@ namespace {
     class QtInterface final : public Interface {
     public:
         int run(PlayerControl& player, const LaunchInfo& info) override {
+            qInstallMessageHandler(onQtMessage);
             // Qt has plugins too (platforms/qwindows.dll). They sit beside this one.
             QCoreApplication::addLibraryPath(QString::fromStdString(info.pluginFolder));
 
