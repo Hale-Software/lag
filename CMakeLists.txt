@@ -5,7 +5,6 @@ project(lag LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
-set(CMAKE_PREFIX_PATH "C:/Qt/6.11.1/msvc2022_64")
 
 if(MSVC)
   add_compile_options(/W3 /utf-8)
@@ -14,6 +13,8 @@ endif()
 
 find_package(SDL3 CONFIG REQUIRED)
 find_package(Threads REQUIRED)
+
+set(CMAKE_PREFIX_PATH "C:/Qt/6.11.1/msvc2022_64")
 
 add_executable(lag WIN32)
 
