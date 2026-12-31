@@ -15,7 +15,7 @@
 #include <string>
 #include <vector>
 
-constexpr int kPluginApiVersion = 6;
+constexpr int kPluginApiVersion = 7;
 
 // ------------------------------------------------------------------ data types
 // All times are in seconds from the start of the file.
