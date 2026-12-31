@@ -24,6 +24,7 @@
 #include <QStyle>
 #include <QTimer>
 #include <QToolButton>
+#include <QElapsedTimer>
 
 #include <algorithm>
 #include <cmath>
@@ -402,6 +403,8 @@ namespace {
                 showsPause_ = playing;
                 playButton_->setIcon(style()->standardIcon(playing ? QStyle::SP_MediaPause : QStyle::SP_MediaPlay));
             }
+            if (sinceControls_.isValid() && sinceControls_.elapsed() < 100) return;
+            sinceControls_.start();
             const int total = int(player_.duration() * 1000);
             if (seekBar_->maximum() != total) seekBar_->setRange(0, total);
             if (!seekBar_->isSliderDown()) seekBar_->setValue(int(player_.position() * 1000));
@@ -417,6 +420,7 @@ namespace {
         QListWidget* list_ = nullptr;
         QDockWidget* dock_ = nullptr;
         QTimer timer_;
+        QElapsedTimer sinceControls_;
         bool wasEnded_ = false, showsPause_ = false, dockWasVisible_ = false;
     };
 
