@@ -21,6 +21,7 @@
 #include <QOpenGLFunctions>
 #include <QOpenGLShaderProgram>
 #include <QOpenGLWidget>
+#include <QProgressDialog>
 #include <QSlider>
 #include <QStyle>
 #include <QTimer>
@@ -349,6 +350,56 @@ namespace {
                 setWindowFlag(Qt::WindowStaysOnTopHint, on);
                 QWidget::show();  // changing flags hides the window
                 });
+
+            QMenu* help = menuBar()->addMenu("&Help");
+            updateAction_ = add(help, "Check for &updates...", {}, [this] {
+                player_.checkForUpdate();
+                updateStage_ = UpdateStage::Checking;  // so followUpdate() sees even a quick answer
+                updateAction_->setEnabled(false);
+                });
+        }
+
+        // Shows how the update the user asked for is going.
+        void followUpdate() {
+            const UpdateStatus status = player_.updateStatus();
+            if (progress_ && status.stage == UpdateStage::Downloading) progress_->setValue(status.percent);
+            if (status.stage == updateStage_) return;
+            updateStage_ = status.stage;  // first, because the boxes below let tick() run again
+            if (progress_ && status.stage != UpdateStage::Downloading) {
+                progress_->deleteLater();
+                progress_ = nullptr;
+            }
+            updateAction_->setEnabled(status.stage != UpdateStage::Checking && status.stage != UpdateStage::Downloading);
+
+            switch (status.stage) {
+            case UpdateStage::UpToDate:
+                QMessageBox::information(this, "LAG", "You have the newest version of LAG.");
+                break;
+            case UpdateStage::Available:
+                if (QMessageBox::question(this, "LAG", QString("LAG %1 is available. Download it and restart LAG?")
+                        .arg(QString::fromStdString(status.version))) == QMessageBox::Yes) player_.downloadUpdate();
+                break;
+            case UpdateStage::Downloading:
+                progress_ = new QProgressDialog("Downloading the new version...", "Cancel", 0, 100, this);
+                progress_->setWindowTitle("LAG");
+                progress_->setAutoClose(false);  // unpacking still comes after 100%
+                progress_->setAutoReset(false);
+                progress_->setMinimumDuration(0);
+                connect(progress_, &QProgressDialog::canceled, this, [this] {
+                    player_.cancelUpdate();
+                    progress_->deleteLater();  // now, or setValue() would show it again
+                    progress_ = nullptr;
+                    });
+                break;
+            case UpdateStage::Ready:
+                player_.installUpdate();
+                close();
+                break;
+            case UpdateStage::Failed:
+                QMessageBox::warning(this, "LAG", "Can't update LAG: " + QString::fromStdString(status.error));
+                break;
+            default: break;
+            }
         }
 
         void playRow(int row) {
@@ -428,6 +479,7 @@ namespace {
             if (!volume_->isSliderDown() && volume_->value() != percent) volume_->setValue(percent);
             if (showsMuted_ != player_.muted()) showMuted();
             time_->setText(timeText(player_.position()) + " / " + timeText(player_.duration()));
+            followUpdate();
         }
 
         PlayerControl& player_;
@@ -437,6 +489,9 @@ namespace {
         QToolButton* playButton_ = nullptr, * muteButton_ = nullptr;
         JumpSlider* seekBar_ = nullptr, * volume_ = nullptr;
         QLabel* time_ = nullptr;
+        QAction* updateAction_ = nullptr;
+        QProgressDialog* progress_ = nullptr;
+        UpdateStage updateStage_ = UpdateStage::Idle;
         QListWidget* list_ = nullptr;
         QDockWidget* dock_ = nullptr;
         QTimer timer_;

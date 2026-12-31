@@ -13,7 +13,7 @@
 #include <string>
 #include <vector>
 
-constexpr int kPluginApiVersion = 5;
+constexpr int kPluginApiVersion = 6;
 
 // ------------------------------------------------------------------ data types
 // All times are in seconds from the start of the file.
@@ -101,6 +101,24 @@ struct UiActions {
     std::function<void(bool on)> setFullscreen;
 };
 
+// Getting a newer LAG goes through these from top to bottom.
+enum class UpdateStage {
+    Idle,         // not asked yet, or cancelled
+    Checking,
+    UpToDate,
+    Available,    // ask the user, then downloadUpdate()
+    Downloading,
+    Ready,        // installUpdate(), then return from run()
+    Failed,
+};
+
+struct UpdateStatus {
+    UpdateStage stage = UpdateStage::Idle;
+    std::string version;              // the newest one, once we know
+    int percent = 0;                  // while downloading
+    std::string error;                // after failing
+};
+
 class PlayerControl {
 public:
     // The interface calls this at the start of run(), and with {} before it returns.
@@ -131,6 +149,13 @@ public:
     virtual float volume() const = 0;
     virtual void setMuted(bool muted) = 0;
     virtual bool muted() const = 0;
+
+    // The first three return at once; watch updateStatus() to see how it goes.
+    virtual void checkForUpdate() = 0;
+    virtual void downloadUpdate() = 0;
+    virtual void cancelUpdate() = 0;
+    virtual void installUpdate() = 0;           // LAG restarts after run() returns
+    virtual UpdateStatus updateStatus() const = 0;
 
 protected:
     ~PlayerControl() = default;

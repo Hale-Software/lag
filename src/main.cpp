@@ -2,6 +2,7 @@
 #include "options.h"
 #include "player.h"
 #include "sdl_interface.h"
+#include "updater.h"
 
 #include <SDL3/SDL_main.h>
 
@@ -12,8 +13,8 @@ namespace {
     // What interfaces get to see: opening files and volume on top of Player.
     class Control final : public PlayerControl {
     public:
-        Control(const Plugins& plugins, const Options& options)
-            : plugins_(plugins), volume_(options.volume), muted_(options.muted),
+        Control(const Plugins& plugins, const Options& options, Updater& updater)
+            : plugins_(plugins), updater_(updater), volume_(options.volume), muted_(options.muted),
             startTime_(options.startTime), startPaused_(options.startPaused) {
         }
 
@@ -67,10 +68,19 @@ namespace {
         void setMuted(bool m) override { muted_ = m; applyVolume(); }
         bool muted() const override { return muted_; }
 
+        void checkForUpdate() override { updater_.check(); }
+        void downloadUpdate() override { updater_.download(); }
+        void cancelUpdate() override { updater_.cancel(); }
+        void installUpdate() override { installUpdate_ = true; }
+        UpdateStatus updateStatus() const override { return updater_.status(); }
+        bool wantsInstall() const { return installUpdate_; }
+
     private:
         void applyVolume() { if (player_) player_->setVolume(muted_ ? 0.0f : volume_); }
 
         const Plugins& plugins_;
+        Updater& updater_;
+        bool installUpdate_ = false;
         std::unique_ptr<Controller> controller_;
         UiActions actions_;
         std::string path_;
@@ -81,6 +91,40 @@ namespace {
         double startTime_;
         bool startPaused_;
     };
+
+    std::filesystem::path programFolder() {
+        const std::string base = SDL_GetBasePath();  // as UTF-8
+        return std::u8string(base.begin(), base.end());
+    }
+
+    // lag --update
+    int updateNow(Updater& updater) {
+        updater.check();
+        updater.wait();
+        if (updater.status().stage == UpdateStage::Available) {
+            printText("Downloading LAG " + updater.status().version + "...\n");
+            updater.download();
+            updater.wait();
+        }
+        const UpdateStatus status = updater.status();
+        std::string error = status.error;
+        if (status.stage == UpdateStage::UpToDate) {
+            printText("LAG " LAG_VERSION " is the newest version.\n");
+            return 0;
+        }
+        if (status.stage == UpdateStage::Ready) {
+            try {
+                updater.install();
+                printText("Updated LAG from " LAG_VERSION " to " + status.version + ".\n");
+                return 0;
+            }
+            catch (const std::exception& e) {
+                error = e.what();
+            }
+        }
+        printText("Can't update LAG: " + error + "\n");
+        return 1;
+    }
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -93,9 +137,11 @@ int main(int argc, char** argv) {
         return 2;
     }
     if (options.showHelp || options.showVersion) {
-        printText(options.showHelp ? helpText() : "LAG 0.1.0\n");
+        printText(options.showHelp ? helpText() : "LAG " LAG_VERSION "\n");
         return 0;
     }
+    Updater updater(programFolder());
+    if (options.update) return updateNow(updater);
     if (options.software) {  // the FFmpeg plugin looks for this
 #ifdef _WIN32
         _putenv_s("LAG_SOFTWARE", "1");
@@ -109,15 +155,15 @@ int main(int argc, char** argv) {
     if (!SDL_Init(SDL_INIT_AUDIO)) SDL_Log("No audio: %s", SDL_GetError());
 
     int result = 0;
+    bool install = false;
     {
         Plugins plugins;
         plugins.addInterface("sdl", 10, []() -> std::unique_ptr<Interface> { return std::make_unique<SdlInterface>(); });
-        const std::string base = SDL_GetBasePath();  // folder of the .exe, as UTF-8
-        plugins.loadFolder(std::filesystem::path(std::u8string(base.begin(), base.end())) / "plugins");
+        plugins.loadFolder(programFolder() / "plugins");
         if (!plugins.canPlay())
             SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "LAG", "No plugins found next to the program.", nullptr);
 
-        Control player(plugins, options);
+        Control player(plugins, options, updater);
         if (!options.controllerName.empty()) {
             auto controller = plugins.openController(options.controllerName);
             if (!controller) {
@@ -127,7 +173,18 @@ int main(int argc, char** argv) {
             player.setController(std::move(controller));
         }
         result = plugins.runInterface(options.interfaceName, player, options.launch);
+        install = player.wantsInstall();
     }  // stops playback before SDL goes away
     SDL_Quit();
+    if (install) {
+        try {
+            updater.install();
+            updater.startProgram();
+        }
+        catch (const std::exception& e) {
+            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "LAG", (std::string("Can't update LAG: ") + e.what()).c_str(), nullptr);
+            return 1;
+        }
+    }
     return result;
 }

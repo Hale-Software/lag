@@ -8,7 +8,7 @@ struct Options {
     double startTime = 0;  // seconds, first file only
     float volume = 1.0f;
     bool muted = false, startPaused = false, software = false;
-    bool showHelp = false, showVersion = false;
+    bool showHelp = false, showVersion = false, update = false;
     // for the interface plugin
     LaunchInfo launch;
 };
