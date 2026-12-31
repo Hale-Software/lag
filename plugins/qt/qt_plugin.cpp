@@ -5,6 +5,7 @@
 #include <QApplication>
 #include <QDockWidget>
 #include <QDragEnterEvent>
+#include <QElapsedTimer>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QHBoxLayout>
@@ -24,7 +25,6 @@
 #include <QStyle>
 #include <QTimer>
 #include <QToolButton>
-#include <QElapsedTimer>
 
 #include <algorithm>
 #include <cmath>
@@ -198,8 +198,9 @@ namespace {
 
     class MainWindow final : public QMainWindow {
     public:
-        explicit MainWindow(PlayerControl& player) : player_(player) {
-            setWindowTitle("Lag v0.0.0");
+        MainWindow(PlayerControl& player, const LaunchInfo& info)
+            : player_(player), loop_(info.loop), playAndExit_(info.playAndExit) {
+            setWindowTitle("LAG");
             setAcceptDrops(true);
             resize(1100, 700);
 
@@ -229,6 +230,16 @@ namespace {
                 item->setToolTip(p);
             }
             if (playFirst && list_->count() > first) playRow(first);
+        }
+
+        void toggleFullscreen() {
+            const bool enter = !isFullScreen();
+            if (enter) dockWasVisible_ = dock_->isVisible();
+            menuBar()->setVisible(!enter);
+            controls_->setVisible(!enter);
+            dock_->setVisible(!enter && dockWasVisible_);
+            if (enter) showFullScreen();
+            else showNormal();
         }
 
     protected:
@@ -268,7 +279,7 @@ namespace {
             time_ = new QLabel(controls_);
             row->addWidget(time_);
 
-            muteButton_ = button(QStyle::SP_MediaVolume, "Mute (M)", [this] { toggleMute(); });
+            muteButton_ = button(player_.muted() ? QStyle::SP_MediaVolumeMuted : QStyle::SP_MediaVolume, "Mute (M)", [this] { toggleMute(); });
             volume_ = new JumpSlider(Qt::Horizontal, controls_);
             volume_->setFocusPolicy(Qt::NoFocus);
             volume_->setRange(0, 150);
@@ -345,11 +356,11 @@ namespace {
             const QString path = list_->item(row)->data(Qt::UserRole).toString();
             std::string error;
             if (player_.open(path.toUtf8().toStdString(), error)) {
-                setWindowTitle(list_->item(row)->text() + " - Lag v0.0.0");
+                setWindowTitle(list_->item(row)->text() + " - LAG");
             }
             else {
-                setWindowTitle("Lag v0.0.0");
-                QMessageBox::warning(this, "Lag v0.0.0", QString::fromStdString(error));
+                setWindowTitle("LAG");
+                QMessageBox::warning(this, "LAG", QString::fromStdString(error));
             }
         }
 
@@ -371,23 +382,18 @@ namespace {
             muteButton_->setIcon(style()->standardIcon(player_.muted() ? QStyle::SP_MediaVolumeMuted : QStyle::SP_MediaVolume));
         }
 
-        void toggleFullscreen() {
-            const bool enter = !isFullScreen();
-            if (enter) dockWasVisible_ = dock_->isVisible();
-            menuBar()->setVisible(!enter);
-            controls_->setVisible(!enter);
-            dock_->setVisible(!enter && dockWasVisible_);
-            if (enter) showFullScreen();
-            else showNormal();
-        }
-
         void tick() {
             if (auto picture = player_.update()) video_->show(std::move(*picture), player_.displayAspect(), player_.rotation());
 
             const bool ended = player_.ended();
-            if (ended && !wasEnded_ && !player_.paused() && list_->currentRow() + 1 < list_->count()) {
-                playRow(list_->currentRow() + 1);
-                return;
+            if (ended && !wasEnded_ && !player_.paused()) {
+                const int next = list_->currentRow() + 1;
+                if (next < list_->count()) return playRow(next);
+                if (playAndExit_) {
+                    close();
+                    return;
+                }
+                if (loop_) return playRow(0);
             }
             wasEnded_ = ended;
 
@@ -403,6 +409,8 @@ namespace {
                 showsPause_ = playing;
                 playButton_->setIcon(style()->standardIcon(playing ? QStyle::SP_MediaPause : QStyle::SP_MediaPlay));
             }
+            // Redrawing the controls makes Qt redraw the whole window, so 10 times a
+            // second is plenty. The video above still moves on at full speed.
             if (sinceControls_.isValid() && sinceControls_.elapsed() < 100) return;
             sinceControls_.start();
             const int total = int(player_.duration() * 1000);
@@ -412,6 +420,7 @@ namespace {
         }
 
         PlayerControl& player_;
+        const bool loop_, playAndExit_;
         VideoWidget* video_ = nullptr;
         QWidget* controls_ = nullptr;
         QToolButton* playButton_ = nullptr, * muteButton_ = nullptr;
@@ -431,14 +440,15 @@ namespace {
             QCoreApplication::addLibraryPath(QString::fromStdString(info.pluginFolder));
 
             static int argc = 1;  // Qt keeps pointers to these for as long as it runs
-            static char name[] = "Lag v0.0.0";
+            static char name[] = "LAG";
             static char* argv[] = { name, nullptr };
             QApplication app(argc, argv);
             QIcon icon(":/icons/lag_256.png");
             icon.addFile(":/icons/lag_32.png");  // a simpler drawing for small sizes
             app.setWindowIcon(icon);             // every window and dialog gets it
-            MainWindow window(player);
+            MainWindow window(player, info);
             window.show();
+            if (info.fullscreen) window.toggleFullscreen();
 
             QStringList files;
             for (const std::string& f : info.files) files << QString::fromStdString(f);

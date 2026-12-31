@@ -93,15 +93,16 @@ void Plugins::addVideoDecoder(const char* n, int s, OpenVideoDecoder o) { insert
 void Plugins::addAudioDecoder(const char* n, int s, OpenAudioDecoder o) { insert(audio_, { n, s, o, loadingFolder_ }); }
 void Plugins::addInterface(const char* n, int s, OpenInterface o) { insert(interfaces_, { n, s, o, loadingFolder_ }); }
 
-int Plugins::runInterface(const std::string& name, PlayerControl& player, std::vector<std::string> files) const {
+int Plugins::runInterface(const std::string& name, PlayerControl& player, LaunchInfo info) const {
     for (const auto& e : interfaces_) {
         if (!name.empty() && name != e.name) continue;
         if (auto ui = e.open()) {
             SDL_Log("interface: using %s (score %d)", e.name.c_str(), e.score);
-            return ui->run(player, { e.folder, std::move(files) });
+            info.pluginFolder = e.folder;
+            return ui->run(player, info);
         }
     }
-    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "LAG v0.0.0", ("No interface called \"" + name + "\"").c_str(), nullptr);
+    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "LAG", ("No interface called \"" + name + "\"").c_str(), nullptr);
     return 1;
 }
 

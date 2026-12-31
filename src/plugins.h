@@ -17,7 +17,7 @@ public:
     std::unique_ptr<AudioDecoder> openAudioDecoder(const StreamInfo& info) const;
 
     // Runs the interface called `name`, or the highest scoring one if empty.
-    int runInterface(const std::string& name, PlayerControl& player, std::vector<std::string> files) const;
+    int runInterface(const std::string& name, PlayerControl& player, LaunchInfo info) const;
 
     void addDemuxer(const char* name, int score, OpenDemuxer open) override;
     void addVideoDecoder(const char* name, int score, OpenVideoDecoder open) override;

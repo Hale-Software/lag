@@ -21,6 +21,8 @@ add_executable(lag WIN32)
 target_sources(
     lag PRIVATE
     src/main.cpp
+    src/options.cpp
+    src/options.h
     src/player.cpp
     src/player.h
     src/plugins.cpp

@@ -1,16 +1,21 @@
 // Startup: load the plugins, connect them to the player, hand over to an interface.
+#include "options.h"
 #include "player.h"
 #include "sdl_interface.h"
 
 #include <SDL3/SDL_main.h>
 
+#include <cstdlib>
 #include <stdexcept>
 
 namespace {
     // What interfaces get to see: opening files and volume on top of Player.
     class Control final : public PlayerControl {
     public:
-        explicit Control(const Plugins& plugins) : plugins_(plugins) {}
+        Control(const Plugins& plugins, const Options& options)
+            : plugins_(plugins), volume_(options.volume), muted_(options.muted),
+            startTime_(options.startTime), startPaused_(options.startPaused) {
+        }
 
         bool open(const std::string& path, std::string& error) override {
             player_.reset();
@@ -22,6 +27,11 @@ namespace {
                 return false;
             }
             applyVolume();
+            // These two are for the first file only.
+            if (startTime_ > 0) player_->seek(startTime_);
+            if (startPaused_) player_->setPaused(true);
+            startTime_ = 0;
+            startPaused_ = false;
             return true;
         }
         void close() override { player_.reset(); }
@@ -45,21 +55,35 @@ namespace {
 
         const Plugins& plugins_;
         std::unique_ptr<Player> player_;
-        float volume_ = 1.0f;
-        bool muted_ = false;
+        float volume_;
+        bool muted_;
+        double startTime_;
+        bool startPaused_;
     };
 }  // namespace
 
-// lag.exe [--intf NAME] [files...]
 int main(int argc, char** argv) {
-    if (!SDL_Init(SDL_INIT_AUDIO)) SDL_Log("No audio: %s", SDL_GetError());
-
-    std::string interfaceName;
-    std::vector<std::string> files;
-    for (int i = 1; i < argc; ++i) {
-        if (std::string(argv[i]) == "--intf" && i + 1 < argc) interfaceName = argv[++i];
-        else files.push_back(argv[i]);
+    Options options;
+    try {
+        options = parseOptions(argc, argv);
     }
+    catch (const std::exception& e) {
+        printText(std::string(e.what()) + "\nRun lag --help to see the options.\n");
+        return 2;
+    }
+    if (options.showHelp || options.showVersion) {
+        printText(options.showHelp ? helpText() : "LAG 0.1.0\n");
+        return 0;
+    }
+    if (options.software) {  // the FFmpeg plugin looks for this
+#ifdef _WIN32
+        _putenv_s("LAG_SOFTWARE", "1");
+#else
+        setenv("LAG_SOFTWARE", "1", 1);
+#endif
+    }
+
+    if (!SDL_Init(SDL_INIT_AUDIO)) SDL_Log("No audio: %s", SDL_GetError());
 
     int result = 0;
     {
@@ -68,10 +92,10 @@ int main(int argc, char** argv) {
         const std::string base = SDL_GetBasePath();  // folder of the .exe, as UTF-8
         plugins.loadFolder(std::filesystem::path(std::u8string(base.begin(), base.end())) / "plugins");
         if (!plugins.canPlay())
-            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "LAG v0.0.0", "No plugins found next to the program.", nullptr);
+            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "LAG", "No plugins found next to the program.", nullptr);
 
-        Control player(plugins);
-        result = plugins.runInterface(interfaceName, player, std::move(files));
+        Control player(plugins, options);
+        result = plugins.runInterface(options.interfaceName, player, options.launch);
     }  // stops playback before SDL goes away
     SDL_Quit();
     return result;

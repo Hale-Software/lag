@@ -11,6 +11,7 @@ namespace {
 
     struct App {
         PlayerControl& player;
+        const LaunchInfo& info;
         SDL_Window* window = nullptr;
         SDL_Renderer* renderer = nullptr;
         SDL_Texture* texture = nullptr;
@@ -25,11 +26,11 @@ namespace {
             std::string error;
             if (player.open(path, error)) {
                 size_t slash = path.find_last_of("/\\");
-                SDL_SetWindowTitle(window, (path.substr(slash == std::string::npos ? 0 : slash + 1) + " - LAG v0.0.0").c_str());
+                SDL_SetWindowTitle(window, (path.substr(slash == std::string::npos ? 0 : slash + 1) + " - LAG").c_str());
             }
             else {
-                SDL_SetWindowTitle(window, "LAG v0.0.0");
-                SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "LAG v0.0.0", error.c_str(), window);
+                SDL_SetWindowTitle(window, "LAG");
+                SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "LAG", error.c_str(), window);
             }
         }
 
@@ -203,6 +204,10 @@ namespace {
                 while (SDL_PollEvent(&e))
                     if (!handle(e)) return;
                 if (auto picture = player.update()) upload(*picture);
+                if (player.ended() && !player.paused()) {
+                    if (info.playAndExit) return;
+                    if (info.loop) player.seek(0);
+                }
                 draw();  // waits for the screen refresh (vsync)
                 if (SDL_GetWindowFlags(window) & SDL_WINDOW_MINIMIZED) SDL_Delay(15);
             }
@@ -211,14 +216,15 @@ namespace {
 }  // namespace
 
 int SdlInterface::run(PlayerControl& player, const LaunchInfo& info) {
-    App app{ .player = player };
+    App app{ .player = player, .info = info };
     if (!SDL_InitSubSystem(SDL_INIT_VIDEO) ||
-        !SDL_CreateWindowAndRenderer("LAG v0.0.0", 1280, 720, SDL_WINDOW_RESIZABLE, &app.window, &app.renderer)) {
-        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "LAG v0.0.0", SDL_GetError(), nullptr);
+        !SDL_CreateWindowAndRenderer("LAG", 1280, 720, SDL_WINDOW_RESIZABLE, &app.window, &app.renderer)) {
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "LAG", SDL_GetError(), nullptr);
         return 1;
     }
     SDL_SetRenderVSync(app.renderer, 1);
     app.openFileEvent = SDL_RegisterEvents(1);
+    if (info.fullscreen) app.toggleFullscreen();
     if (!info.files.empty()) app.open(info.files.front());
     app.run();
 
