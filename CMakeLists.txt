@@ -53,6 +53,7 @@ endfunction()
 add_plugin(wav)
 
 add_plugin(ffmpeg)
+unset(FFMPEG_FOUND CACHE)
 find_package(FFMPEG REQUIRED)
 target_include_directories(ffmpeg_plugin PRIVATE ${FFMPEG_INCLUDE_DIRS})
 target_link_directories(ffmpeg_plugin PRIVATE ${FFMPEG_LIBRARY_DIRS})
