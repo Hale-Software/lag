@@ -6,6 +6,8 @@
 // Change anything here -> raise kPluginApiVersion and rebuild everything.
 #pragma once
 
+#include "lag_log.h"
+
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -13,7 +15,7 @@
 #include <string>
 #include <vector>
 
-constexpr int kPluginApiVersion = 5;
+constexpr int kPluginApiVersion = 6;
 
 // ------------------------------------------------------------------ data types
 // All times are in seconds from the start of the file.
@@ -178,6 +180,7 @@ public:
     virtual void addAudioDecoder(const char* name, int score, OpenAudioDecoder open) = 0;
     virtual void addInterface(const char* name, int score, OpenInterface open) = 0;
     virtual void addController(const char* name, OpenController open) = 0;
+    virtual Log& log() = 0;
 
 protected:
     ~PluginRegistry() = default;
@@ -191,5 +194,10 @@ protected:
 
 // Use once per plugin:  LAG_PLUGIN(registry) { registry.addDemuxer(...); }
 #define LAG_PLUGIN(registry)                                              \
-    LAG_EXPORT int lag_plugin_version() { return kPluginApiVersion; } \
-    LAG_EXPORT void lag_plugin_register(PluginRegistry& registry)
+    LAG_EXPORT int lag_plugin_version() { return kPluginApiVersion; }     \
+    static void lagRegisterAll(PluginRegistry& registry);                 \
+    LAG_EXPORT void lag_plugin_register(PluginRegistry& registry) {       \
+        theLog = &registry.log();                                         \
+        lagRegisterAll(registry);                                         \
+    }                                                                     \
+    static void lagRegisterAll(PluginRegistry& registry)

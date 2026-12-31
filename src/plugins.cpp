@@ -1,6 +1,5 @@
 #include "plugins.h"
 
-#include <SDL3/SDL_log.h>
 #include <SDL3/SDL_messagebox.h>
 
 #include <algorithm>
@@ -51,22 +50,22 @@ void Plugins::loadFolder(const std::filesystem::path& folder) {
 
         void* lib = openLibrary(std::filesystem::absolute(file));
         if (!lib) {
-            SDL_Log("Plugin %s: cannot load (%s)", name.c_str(), lastError().c_str());
+            logError("plugins", name + ": cannot load (" + lastError() + ")");
             continue;
         }
         auto version = reinterpret_cast<VersionFn>(findSymbol(lib, "lag_plugin_version"));
         auto registerAll = reinterpret_cast<RegisterFn>(findSymbol(lib, "lag_plugin_register"));
         if (!version || !registerAll) {
-            SDL_Log("Plugin %s: missing entry points", name.c_str());
+            logError("plugins", name + ": missing entry points");
         }
         else if (version() != kPluginApiVersion) {
-            SDL_Log("Plugin %s: built for API %d, player has %d", name.c_str(), version(), kPluginApiVersion);
+            logError("plugins", name + ": built for API " + std::to_string(version()) + ", player has " + std::to_string(kPluginApiVersion));
         }
         else {
             const std::u8string utf8 = std::filesystem::absolute(dir.path()).u8string();
             loadingFolder_.assign(utf8.begin(), utf8.end());
             registerAll(*this);
-            SDL_Log("Plugin %s: loaded", name.c_str());
+            logInfo("plugins", name + ": loaded");
         }
     }
 }
@@ -80,10 +79,10 @@ template <class Open, class Arg>
 auto Plugins::firstMatch(const std::vector<Entry<Open>>& list, const char* kind, const Arg& arg) {
     for (const auto& e : list) {
         if (auto result = e.open(arg)) {
-            SDL_Log("%s: using %s (score %d)", kind, e.name.c_str(), e.score);
+            logInfo("plugins", std::string(kind) + ": using " + e.name + " (score " + std::to_string(e.score) + ")");
             return result;
         }
-        SDL_Log("%s: %s declined", kind, e.name.c_str());
+        logDebug("plugins", std::string(kind) + ": " + e.name + " declined");
     }
     return decltype(list.front().open(arg)){};
 }
@@ -104,7 +103,7 @@ int Plugins::runInterface(const std::string& name, PlayerControl& player, Launch
     for (const auto& e : interfaces_) {
         if (!name.empty() && name != e.name) continue;
         if (auto ui = e.open()) {
-            SDL_Log("interface: using %s (score %d)", e.name.c_str(), e.score);
+            logInfo("plugins", "interface: using " + e.name + " (score " + std::to_string(e.score) + ")");
             info.pluginFolder = e.folder;
             return ui->run(player, info);
         }

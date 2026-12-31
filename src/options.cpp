@@ -59,6 +59,8 @@ namespace {
              [](Options& o, const std::string& v) { o.interfaceName = v; }},
             {"extraintf", 0, "NAME", "Also run a second control, such as console",
              [](Options& o, const std::string& v) { o.controllerName = v; }},
+            {"log-file", 0, "FILE", "Also write the log to this file",
+             [](Options& o, const std::string& v) { o.logFile = v; }},
             {"help", 'h', "", "Show this help",
              [](Options& o, const std::string&) { o.showHelp = true; }},
             {"version", 0, "", "Show the version",
