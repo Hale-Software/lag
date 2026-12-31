@@ -13,7 +13,7 @@
 #include <string>
 #include <vector>
 
-constexpr int kPluginApiVersion = 4;
+constexpr int kPluginApiVersion = 5;
 
 // ------------------------------------------------------------------ data types
 // All times are in seconds from the start of the file.
@@ -53,6 +53,7 @@ struct Picture {                      // decoded video, planar YUV 4:2:0, 8 bits
     int stride[3] = {};
     ColorMatrix matrix = ColorMatrix::Unspecified;
     bool fullRange = false;
+    bool hardware = false;            // decoded by the graphics chip, not the CPU
     std::optional<double> pts;
     std::shared_ptr<void> owner;      // keeps the memory behind plane[] alive
 };
@@ -107,6 +108,8 @@ public:
     virtual const UiActions& actions() const = 0;
 
     virtual std::string media() const = 0;      // path of the open file, or empty
+    virtual std::string videoInfo() const = 0;  // "h264, 1920x1080, graphics chip", or empty
+    virtual std::string audioInfo() const = 0;  // "aac, 48000 Hz, 2 channels", or empty
     virtual bool open(const std::string& pathOrUrl, std::string& error) = 0;  // starts playing
     virtual void close() = 0;
     virtual bool hasMedia() const = 0;

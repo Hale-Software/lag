@@ -215,7 +215,8 @@ namespace {
 
         bool receive(Picture& out) override {
             while (AvPtr<AVFrame> f = codec_.receive()) {
-                if (f->hw_frames_ctx && !(f = download(std::move(f)))) continue;
+                out.hardware = f->hw_frames_ctx != nullptr;
+                if (out.hardware && !(f = download(std::move(f)))) continue;
                 if (f->format != AV_PIX_FMT_YUV420P && !(f = convert(std::move(f)))) continue;
                 out.width = f->width;
                 out.height = f->height;

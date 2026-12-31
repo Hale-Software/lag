@@ -38,6 +38,8 @@ public:
     double duration() const { return duration_; }  // 0 if unknown (live streams)
     float displayAspect() const { return video_ ? video_.info.displayAspect : 0; }
     double rotation() const { return video_.info.rotation; }
+    std::string videoInfo() const;
+    std::string audioInfo() const;
 
 private:
     template <class Output> struct Track {
@@ -78,6 +80,7 @@ private:
     double clock_ = 0;
     Uint64 lastTick_ = 0;
     bool paused_ = false;
+    std::optional<bool> hardware_;  // how the latest picture was decoded; empty = none yet
     bool buffering_ = true;  // after open/seek, until there is something to play
 
     // decoder threads only

@@ -22,6 +22,8 @@ namespace {
         void setActions(UiActions a) override { actions_ = std::move(a); }
         const UiActions& actions() const override { return actions_; }
         std::string media() const override { return player_ ? path_ : ""; }
+        std::string videoInfo() const override { return player_ ? player_->videoInfo() : ""; }
+        std::string audioInfo() const override { return player_ ? player_->audioInfo() : ""; }
 
         bool open(const std::string& path, std::string& error) override {
             player_.reset();

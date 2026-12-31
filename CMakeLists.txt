@@ -30,6 +30,7 @@ target_sources(
     src/sdl_interface.cpp
     src/sdl_interface.h
     api/lag_plugin.h
+    api/lag_time.h
 )
 
 target_include_directories(lag PRIVATE api)

@@ -35,14 +35,22 @@ namespace {
             in_ = GetStdHandle(STD_INPUT_HANDLE);
             out_ = GetStdHandle(STD_OUTPUT_HANDLE);
             const DWORD kind = in_ && in_ != INVALID_HANDLE_VALUE ? GetFileType(in_) : FILE_TYPE_UNKNOWN;
-            if (kind == FILE_TYPE_PIPE || kind == FILE_TYPE_DISK) return;  // commands from a file or program
+            if (kind == FILE_TYPE_PIPE || kind == FILE_TYPE_DISK) {  // commands from a file or program
+                if (!out_ || out_ == INVALID_HANDLE_VALUE) {
+                    AttachConsole(ATTACH_PARENT_PROCESS);  // answer where LAG was started, if we can
+                    out_ = openOutput();
+                }
+                return;
+            }
 
             // Windowed programs have no console. Sharing Command Prompt's would mean
-            // fighting it for the keyboard, so open a window of our own.
+            // fighting it for the keyboard, so open a window of our own. SDL_Log() may
+            // have joined Command Prompt's already, and a program can only have one.
+            FreeConsole();
             AllocConsole();
             SetConsoleTitleW(L"LAG console");
             in_ = CreateFileW(L"CONIN$", GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
-            out_ = CreateFileW(L"CONOUT$", GENERIC_READ | GENERIC_WRITE, FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
+            out_ = openOutput();
             console_ = true;
         }
         bool interactive() const { return console_; }
@@ -59,6 +67,10 @@ namespace {
         }
 
     private:
+        static HANDLE openOutput() {
+            return CreateFileW(L"CONOUT$", GENERIC_READ | GENERIC_WRITE, FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
+        }
+
         // Adds some UTF-8 text to `buffer`. False = no more input.
         bool readSome(std::string& buffer) {
             DWORD n = 0;
@@ -215,7 +227,9 @@ namespace {
              }},
             {"status", "", "What is playing, and where", [](PlayerControl& p, const std::string&) -> std::string {
                  if (!p.hasMedia()) return kNoMedia;
-                 return p.media() + "\n" + (p.ended() ? "Ended" : p.paused() ? "Paused" : "Playing") + " at " +
+                 const std::string video = p.videoInfo(), audio = p.audioInfo();
+                 return p.media() + "\nVideo: " + (video.empty() ? "none" : video) +
+                        "\nAudio: " + (audio.empty() ? "none" : audio) + "\n" + (p.ended() ? "Ended" : p.paused() ? "Paused" : "Playing") + " at " +
                         timeText(p.position()) + " of " + timeText(p.duration()) + "\n" + volumeText(p);
              }},
             {"wait", "SECONDS", "Do nothing for a while (for scripts)", nullptr},  // the reader thread does this

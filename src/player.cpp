@@ -254,15 +254,28 @@ std::optional<Picture> Player::update() {
         }
         // Take every picture that is due and keep the newest: late ones are dropped.
         while (!buffering_ && !pictures_.empty() && *pictures_.front().pts <= clock_) {
-            //if (result)
-            //    SDL_Log("Dropped a frame at %.2f s", clock_);
             result = std::move(pictures_.front());
             pictures_.pop_front();
         }
     }
     cv_.notify_all();
     if (started) applyAudioPause();
+    if (result) hardware_ = result->hardware;
     return result;
+}
+
+std::string Player::videoInfo() const {
+    if (!video_) return "";
+    const StreamInfo& i = video_.info;
+    return i.codec + ", " + std::to_string(i.width) + "x" + std::to_string(i.height) + ", " +
+        (!hardware_ ? "starting" : *hardware_ ? "graphics chip" : "CPU");
+}
+
+std::string Player::audioInfo() const {
+    if (!audio_) return "";
+    const StreamInfo& i = audio_.info;
+    return i.codec + ", " + std::to_string(i.sampleRate) + " Hz, " + std::to_string(i.channels) +
+        (i.channels == 1 ? " channel" : " channels");
 }
 
 void Player::seek(double seconds) {
