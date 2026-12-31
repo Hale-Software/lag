@@ -1,0 +1,69 @@
+﻿cmake_minimum_required(VERSION 3.21)
+project(lag-player LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+if(MSVC)
+  add_compile_options(/W3 /utf-8)
+  add_compile_definitions(NOMINMAX)
+endif()
+
+set(CMAKE_PREFIX_PATH "C:/Qt/6.11.1/msvc2022_64")
+
+find_package(SDL3 CONFIG REQUIRED)
+find_package(Threads REQUIRED)
+
+add_executable(lag-player WIN32)
+
+target_sources(
+    lag-player PRIVATE
+    src/main.cpp
+    src/player.cpp
+    src/player.h
+    src/plugins.cpp
+    src/plugins.h
+    src/sdl_interface.cpp
+    src/sdl_interface.h
+    api/lagplayer_plugin.h
+)
+
+target_include_directories(lag-player PRIVATE api)
+
+target_link_libraries(lag-player PRIVATE SDL3::SDL3 Threads::Threads ${CMAKE_DL_LIBS})
+
+# add_plugin(foo) builds plugins/foo/foo_plugin.cpp into <build>/plugins/foo/foo_plugin.dll
+function(add_plugin name)
+  add_library(${name}_plugin MODULE plugins/${name}/${name}_plugin.cpp)
+  target_include_directories(${name}_plugin PRIVATE api)
+  set_target_properties(${name}_plugin PROPERTIES
+    PREFIX ""
+    CXX_VISIBILITY_PRESET hidden
+    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/plugins/${name}")
+  add_dependencies(lag-player ${name}_plugin)  # build plugins whenever the player is built
+endfunction()
+
+add_plugin(wav)
+
+add_plugin(ffmpeg)
+find_package(FFMPEG REQUIRED)
+target_include_directories(ffmpeg_plugin PRIVATE ${FFMPEG_INCLUDE_DIRS})
+target_link_directories(ffmpeg_plugin PRIVATE ${FFMPEG_LIBRARY_DIRS})
+target_link_libraries(ffmpeg_plugin PRIVATE ${FFMPEG_LIBRARIES})
+
+# The Qt interface is optional: without Qt you get the plain SDL window.
+find_package(Qt6 QUIET COMPONENTS Widgets OpenGLWidgets)
+if(Qt6_FOUND)
+  message(STATUS "Qt ${Qt6_VERSION} found: building the Qt interface")
+  add_plugin(qt)
+  target_link_libraries(qt_plugin PRIVATE Qt6::Widgets Qt6::OpenGLWidgets)
+  if(WIN32)
+    # Copy the Qt DLLs and Qt's own plugins next to ours.
+    find_program(WINDEPLOYQT windeployqt HINTS "${Qt6_DIR}/../../../bin" REQUIRED)
+    add_custom_command(TARGET qt_plugin POST_BUILD
+      COMMAND "${WINDEPLOYQT}" --no-translations --no-compiler-runtime "$<TARGET_FILE:qt_plugin>"
+      VERBATIM)
+  endif()
+else()
+  message(STATUS "Qt 6 not found: skipping the Qt interface (set CMAKE_PREFIX_PATH to your Qt folder)")
+endif()
