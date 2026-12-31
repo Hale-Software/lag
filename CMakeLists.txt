@@ -14,8 +14,6 @@ endif()
 find_package(SDL3 CONFIG REQUIRED)
 find_package(Threads REQUIRED)
 
-set(CMAKE_PREFIX_PATH "C:/Qt/6.11.1/msvc2022_64")
-
 add_executable(lag WIN32)
 
 target_sources(
