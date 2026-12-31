@@ -1,0 +1,10 @@
+<!-- Fewer, thicker shapes for 16 to 32 pixels, where detail turns to mud. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <rect width="256" height="256" rx="48" fill="#2B2350"/>
+  <path d="M206 110L206 52" stroke="#B7E36B" stroke-width="20" stroke-linecap="round"/>
+  <path d="M10 224C30 224 40 200 66 192L152 192C168 184 164 160 166 128C168 100 182 86 206 86C232 86 246 102 246 126C246 146 234 154 228 170C218 210 200 224 164 224Z" fill="#B7E36B"/>
+  <circle cx="98" cy="118" r="86" fill="#FF8A3D"/>
+  <path d="M72 66L152 118L72 170Z" fill="#FFF6E9" stroke="#FFF6E9" stroke-width="10" stroke-linejoin="round"/>
+  <circle cx="208" cy="44" r="25" fill="#FFF"/><circle cx="214" cy="46" r="11" fill="#2B2350"/>
+  <rect x="176" y="100" width="40" height="60" rx="18" fill="#FF4F7B"/>
+</svg>

@@ -8,6 +8,7 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QHBoxLayout>
+#include <QIcon>
 #include <QLabel>
 #include <QListWidget>
 #include <QMainWindow>
@@ -197,7 +198,7 @@ namespace {
     class MainWindow final : public QMainWindow {
     public:
         explicit MainWindow(PlayerControl& player) : player_(player) {
-            setWindowTitle("LAG v0.0.0");
+            setWindowTitle("Lag v0.0.0");
             setAcceptDrops(true);
             resize(1100, 700);
 
@@ -343,11 +344,11 @@ namespace {
             const QString path = list_->item(row)->data(Qt::UserRole).toString();
             std::string error;
             if (player_.open(path.toUtf8().toStdString(), error)) {
-                setWindowTitle(list_->item(row)->text() + " - LAG v0.0.0");
+                setWindowTitle(list_->item(row)->text() + " - Lag v0.0.0");
             }
             else {
-                setWindowTitle("LAG v0.0.0");
-                QMessageBox::warning(this, "LAG v0.0.0", QString::fromStdString(error));
+                setWindowTitle("Lag v0.0.0");
+                QMessageBox::warning(this, "Lag v0.0.0", QString::fromStdString(error));
             }
         }
 
@@ -426,9 +427,12 @@ namespace {
             QCoreApplication::addLibraryPath(QString::fromStdString(info.pluginFolder));
 
             static int argc = 1;  // Qt keeps pointers to these for as long as it runs
-            static char name[] = "LAG";
+            static char name[] = "Lag v0.0.0";
             static char* argv[] = { name, nullptr };
             QApplication app(argc, argv);
+            QIcon icon(":/icons/lag_256.png");
+            icon.addFile(":/icons/lag_32.png");  // a simpler drawing for small sizes
+            app.setWindowIcon(icon);             // every window and dialog gets it
             MainWindow window(player);
             window.show();
 

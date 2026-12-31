@@ -33,6 +33,11 @@ target_include_directories(lag PRIVATE api)
 
 target_link_libraries(lag PRIVATE SDL3::SDL3 Threads::Threads ${CMAKE_DL_LIBS})
 
+if(WIN32)
+    enable_language(RC)
+    target_sources(lag PRIVATE assets/lag.rc)
+endif()
+
 # add_plugin(foo) builds plugins/foo/foo_plugin.cpp into <build>/plugins/foo/foo_plugin.dll
 function(add_plugin name)
   add_library(${name}_plugin MODULE plugins/${name}/${name}_plugin.cpp)
@@ -58,6 +63,7 @@ if(Qt6_FOUND)
   message(STATUS "Qt ${Qt6_VERSION} found: building the Qt interface")
   add_plugin(qt)
   target_link_libraries(qt_plugin PRIVATE Qt6::Widgets Qt6::OpenGLWidgets)
+  qt_add_resources(qt_plugin "icons" PREFIX "/icons" BASE assets FILES assets/lag_32.png assets/lag_256.png)
   if(WIN32)
     # Copy the Qt DLLs and Qt's own plugins next to ours.
     find_program(WINDEPLOYQT windeployqt HINTS "${Qt6_DIR}/../../../bin" REQUIRED)
