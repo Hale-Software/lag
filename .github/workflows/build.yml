@@ -41,6 +41,8 @@ jobs:
         with:
           version: ${{ env.QT_VERSION }}
           cache: true
+          # Release 3.3.0 can't find Qt 6.11 on Windows. Go back to a release once a newer one is out.
+          aqtsource: git+https://github.com/miurahr/aqtinstall.git@4c759852b1108cc801d8e24979136b895b5155d4
 
       - name: Set up the Visual C++ compiler
         uses: ilammy/msvc-dev-cmd@v1
