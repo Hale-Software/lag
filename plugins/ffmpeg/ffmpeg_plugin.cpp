@@ -1,9 +1,12 @@
+// The only file in the project that knows FFmpeg exists.
+#define _CRT_SECURE_NO_WARNINGS  // allow getenv() in Visual Studio
 #include "lag_plugin.h"
 
 extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
 #include <libavutil/display.h>
+#include <libavutil/hwcontext.h>
 #include <libavutil/pixdesc.h>
 #include <libswresample/swresample.h>
 #include <libswscale/swscale.h>
@@ -12,6 +15,7 @@ extern "C" {
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 
 namespace {
@@ -156,6 +160,7 @@ namespace {
             if (avcodec_parameters_to_context(context_.get(), p.get()) < 0) return false;
             context_->pkt_timebase = { 1, 1000000 };
             context_->thread_count = 0;  // one decoding thread per CPU core
+            if (codec->type == AVMEDIA_TYPE_VIDEO) enableHardware(codec);
             return avcodec_open2(context_.get(), codec, nullptr) >= 0;
         }
 
@@ -181,6 +186,24 @@ namespace {
         void flush() { avcodec_flush_buffers(context_.get()); }
 
     private:
+        // Gives FFmpeg a graphics device to decode on. It uses it when the chip can
+        // handle this video, and quietly decodes on the CPU when it cannot.
+        // Set the environment variable LAG_SOFTWARE=1 to always use the CPU.
+        void enableHardware(const AVCodec* codec) {
+#ifdef _WIN32
+            constexpr AVHWDeviceType type = AV_HWDEVICE_TYPE_D3D11VA;
+#else
+            constexpr AVHWDeviceType type = AV_HWDEVICE_TYPE_VAAPI;
+#endif
+            if (std::getenv("LAG_SOFTWARE")) return;
+            for (int i = 0; const AVCodecHWConfig * c = avcodec_get_hw_config(codec, i); ++i) {
+                if (c->device_type != type || !(c->methods & AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX)) continue;
+                // On failure hw_device_ctx stays null, which means "use the CPU".
+                av_hwdevice_ctx_create(&context_->hw_device_ctx, type, nullptr, nullptr, 0);
+                return;
+            }
+        }
+
         AvPtr<AVCodecContext> context_;
     };
 
@@ -192,6 +215,7 @@ namespace {
 
         bool receive(Picture& out) override {
             while (AvPtr<AVFrame> f = codec_.receive()) {
+                if (f->hw_frames_ctx && !(f = download(std::move(f)))) continue;
                 if (f->format != AV_PIX_FMT_YUV420P && !(f = convert(std::move(f)))) continue;
                 out.width = f->width;
                 out.height = f->height;
@@ -212,6 +236,15 @@ namespace {
         }
 
     private:
+        // Copies a frame from graphics memory to normal memory. It arrives as NV12
+        // (or P010 for 10-bit video), which convert() then turns into YUV420P.
+        AvPtr<AVFrame> download(AvPtr<AVFrame> in) {
+            AvPtr<AVFrame> out(av_frame_alloc());
+            if (av_hwframe_transfer_data(out.get(), in.get(), 0) < 0 || av_frame_copy_props(out.get(), in.get()) < 0)
+                out.reset();
+            return out;
+        }
+
         AvPtr<AVFrame> convert(AvPtr<AVFrame> in) {
             AvPtr<AVFrame> out(av_frame_alloc());
             av_frame_copy_props(out.get(), in.get());
@@ -301,4 +334,3 @@ LAG_PLUGIN(registry) {
     registry.addVideoDecoder("ffmpeg", 10, tryOpen<VideoDecoder, FFmpegVideoDecoder, StreamInfo>);
     registry.addAudioDecoder("ffmpeg", 10, tryOpen<AudioDecoder, FFmpegAudioDecoder, StreamInfo>);
 }
-
