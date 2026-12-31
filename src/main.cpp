@@ -1,4 +1,5 @@
 // Startup: load the plugins, connect them to the player, hand over to an interface.
+#include "log.h"
 #include "options.h"
 #include "player.h"
 #include "sdl_interface.h"
@@ -29,11 +30,13 @@ namespace {
         bool open(const std::string& path, std::string& error) override {
             player_.reset();
             path_ = path;
+            logInfo("player", "Opening " + path);
             try {
                 player_ = std::make_unique<Player>(plugins_, path);
             }
             catch (const std::exception& e) {
                 error = e.what();
+                logError("player", error);
                 return false;
             }
             applyVolume();
@@ -142,6 +145,12 @@ int main(int argc, char** argv) {
     }
     Updater updater(programFolder());
     if (options.update) return updateNow(updater);
+    AppLog& log = AppLog::start();
+    if (!options.logFile.empty() && !log.openFile(options.logFile)) {
+        printText("--log-file: can't write to " + options.logFile + "\n");
+        return 2;
+    }
+    logInfo("player", "LAG 0.1.0");
     if (options.software) {  // the FFmpeg plugin looks for this
 #ifdef _WIN32
         _putenv_s("LAG_SOFTWARE", "1");
@@ -152,7 +161,7 @@ int main(int argc, char** argv) {
 
     // Otherwise SDL turns Ctrl+C into an event that only the SDL interface reads.
     SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1");
-    if (!SDL_Init(SDL_INIT_AUDIO)) SDL_Log("No audio: %s", SDL_GetError());
+    if (!SDL_Init(SDL_INIT_AUDIO)) logWarning("player", std::string("No audio: ") + SDL_GetError());
 
     int result = 0;
     bool install = false;

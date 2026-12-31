@@ -61,6 +61,8 @@ namespace {
              [](Options& o, const std::string& v) { o.controllerName = v; }},
             {"update", 0, "", "Install the newest version of LAG, then exit",
              [](Options& o, const std::string&) { o.update = true; }},
+            {"log-file", 0, "FILE", "Also write the log to this file",
+             [](Options& o, const std::string& v) { o.logFile = v; }},
             {"help", 'h', "", "Show this help",
              [](Options& o, const std::string&) { o.showHelp = true; }},
             {"version", 0, "", "Show the version",

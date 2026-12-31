@@ -26,6 +26,7 @@ public:
     void addAudioDecoder(const char* name, int score, OpenAudioDecoder open) override;
     void addInterface(const char* name, int score, OpenInterface open) override;
     void addController(const char* name, OpenController open) override;
+    Log& log() override { return *theLog; }
 
 private:
     template <class Open> struct Entry {

@@ -17,12 +17,12 @@ endif()
 find_package(SDL3 CONFIG REQUIRED)
 find_package(Threads REQUIRED)
 
-set(CMAKE_PREFIX_PATH "C:/Qt/6.11.1/msvc2022_64")
-
 add_executable(lag WIN32)
 
 target_sources(
     lag PRIVATE
+    src/log.cpp
+    src/log.h
     src/main.cpp
     src/options.cpp
     src/options.h
@@ -36,6 +36,7 @@ target_sources(
     src/updater.h
     src/web.cpp
     src/web.h
+    api/lag_log.h
     api/lag_plugin.h
     api/lag_time.h
 )

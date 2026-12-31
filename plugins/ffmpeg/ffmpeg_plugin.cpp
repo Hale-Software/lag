@@ -7,6 +7,7 @@ extern "C" {
 #include <libavformat/avformat.h>
 #include <libavutil/display.h>
 #include <libavutil/hwcontext.h>
+#include <libavutil/log.h>
 #include <libavutil/pixdesc.h>
 #include <libswresample/swresample.h>
 #include <libswscale/swscale.h>
@@ -30,6 +31,33 @@ namespace {
     };
     template <class T> using AvPtr = std::unique_ptr<T, AvDeleter>;
 
+    std::string errorText(int error) {
+        char text[AV_ERROR_MAX_STRING_SIZE] = {};
+        av_strerror(error, text, sizeof text);
+        return text;
+    }
+
+    // Receives everything FFmpeg has to say, from any of its threads.
+    void onFFmpegLog(void* object, int level, const char* format, va_list args) {
+        level &= 0xff;  // the bits above hold a color
+        if (level > AV_LOG_VERBOSE) return;
+        char text[1024];
+        int prefix = 0;  // we write our own: FFmpeg's has a memory address in it
+        av_log_format_line2(object, level, format, args, text, sizeof text, &prefix);
+
+        // Some messages arrive in pieces. Only the last one ends with a line break.
+        thread_local std::string line;
+        if (line.empty() && object)
+            if (const AVClass* c = *static_cast<AVClass**>(object)) line = std::string(c->item_name(object)) + ": ";
+        line += text;
+        if (!line.ends_with('\n') && line.size() < 4000) return;
+        theLog->write(level <= AV_LOG_ERROR ? LogLevel::Error
+            : level <= AV_LOG_WARNING ? LogLevel::Warning
+            : level <= AV_LOG_INFO ? LogLevel::Info
+            : LogLevel::Debug, "ffmpeg", line);
+        line.clear();
+    }
+
     // Decoders count time in microseconds; the API uses seconds.
     int64_t toUs(std::optional<double> s) { return s ? int64_t(std::llround(*s * 1e6)) : AV_NOPTS_VALUE; }
     std::optional<double> fromUs(int64_t t) {
@@ -44,9 +72,15 @@ namespace {
             AVFormatContext* raw = avformat_alloc_context();
             if (!raw) return false;
             raw->interrupt_callback = { [](void* self) -> int { return static_cast<FFmpegDemuxer*>(self)->abort_; }, this };
-            if (avformat_open_input(&raw, path.c_str(), nullptr, nullptr) < 0) return false;
+            if (const int err = avformat_open_input(&raw, path.c_str(), nullptr, nullptr); err < 0) {
+                logWarning("ffmpeg", "Can't open " + path + ": " + errorText(err));
+                return false;
+            }
             format_.reset(raw);
-            if (avformat_find_stream_info(raw, nullptr) < 0) return false;
+            if (const int err = avformat_find_stream_info(raw, nullptr); err < 0) {
+                logWarning("ffmpeg", "Can't read the streams: " + errorText(err));
+                return false;
+            }
             if (raw->start_time != AV_NOPTS_VALUE) start_ = raw->start_time / double(AV_TIME_BASE);
 
             int bestVideo = av_find_best_stream(raw, AVMEDIA_TYPE_VIDEO, -1, -1, nullptr, 0);
@@ -68,7 +102,10 @@ namespace {
             av_packet_unref(packet_.get());
             int err = av_read_frame(format_.get(), packet_.get());
             if (err == AVERROR(EAGAIN)) return ReadResult::Again;
-            if (err < 0) return ReadResult::End;
+            if (err < 0) {
+                if (err != AVERROR_EOF && !abort_) logError("ffmpeg", "Reading stopped: " + errorText(err));
+                return ReadResult::End;
+            }
             const double unit = av_q2d(format_->streams[packet_->stream_index]->time_base);
             auto seconds = [&](int64_t t) {
                 return t == AV_NOPTS_VALUE ? std::nullopt : std::optional<double>(t * unit - start_);
@@ -161,7 +198,9 @@ namespace {
             context_->pkt_timebase = { 1, 1000000 };
             context_->thread_count = 0;  // one decoding thread per CPU core
             if (codec->type == AVMEDIA_TYPE_VIDEO) enableHardware(codec);
-            return avcodec_open2(context_.get(), codec, nullptr) >= 0;
+            const int err = avcodec_open2(context_.get(), codec, nullptr);
+            if (err < 0) logWarning("ffmpeg", "Can't start the " + s.codec + " decoder: " + errorText(err));
+            return err >= 0;
         }
 
         // Errors are ignored: a damaged packet should not stop playback.
@@ -199,7 +238,8 @@ namespace {
             for (int i = 0; const AVCodecHWConfig * c = avcodec_get_hw_config(codec, i); ++i) {
                 if (c->device_type != type || !(c->methods & AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX)) continue;
                 // On failure hw_device_ctx stays null, which means "use the CPU".
-                av_hwdevice_ctx_create(&context_->hw_device_ctx, type, nullptr, nullptr, 0);
+                const int err = av_hwdevice_ctx_create(&context_->hw_device_ctx, type, nullptr, nullptr, 0);
+                if (err < 0) logInfo("ffmpeg", "No graphics chip to decode on: " + errorText(err));
                 return;
             }
         }
@@ -331,6 +371,7 @@ namespace {
 
 // Low scores: FFmpeg opens nearly everything, so let specialists go first.
 LAG_PLUGIN(registry) {
+    av_log_set_callback(onFFmpegLog);
     registry.addDemuxer("ffmpeg", 10, tryOpen<Demuxer, FFmpegDemuxer, std::string>);
     registry.addVideoDecoder("ffmpeg", 10, tryOpen<VideoDecoder, FFmpegVideoDecoder, StreamInfo>);
     registry.addAudioDecoder("ffmpeg", 10, tryOpen<AudioDecoder, FFmpegAudioDecoder, StreamInfo>);
